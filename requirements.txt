@@ -1,2 +1,9 @@
-pytket
-qnexus
+qiskit
+qiskit-aer
+pyscf 
+scipy 
+numpy 
+matplotlib 
+tensornetwork
+qiskit-nature
+quimb
