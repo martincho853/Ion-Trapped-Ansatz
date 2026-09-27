@@ -70,7 +70,6 @@ def build_mpo_from_paulis(qubit_hamiltonian):
     
     print("\n--- 5. Compressing the MPO (The Core TN Advantage) ---")
     # Apply SVD to compress the Tensor Network, truncating weak correlations.
-    # This keeps the physics intact while drastically reducing memory size!
     mpo_total.compress(max_bond=10, cutoff=1e-8)
     
     print(f"MPO Bond Dimension after compression: {mpo_total.max_bond()}")

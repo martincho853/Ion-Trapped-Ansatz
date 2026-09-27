@@ -2,6 +2,8 @@ import numpy as np
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister, transpile
 from qiskit_aer import AerSimulator
 
+import matplotlib.pyplot as plt
+
 def create_qcmps_circuit(num_orbitals: int, num_aux: int = 2):
     # 1 physical qubit + auxiliary qubits
     qr = QuantumRegister(1 + num_aux, name="q")
@@ -15,8 +17,8 @@ def create_qcmps_circuit(num_orbitals: int, num_aux: int = 2):
     for k in range(num_orbitals):
         # 1. Parameterized single-qubit rotations
         for qubit in qr:
-            qc.ry(np.pi / 4, qubit)
-            qc.rz(np.pi / 6, qubit)
+            qc.ry(np.pi / 2, qubit)
+            qc.rz(np.pi / 3, qubit)
 
         # 2. Entangling block (connecting physical qubit to auxiliary memory)
         for aux in q_aux:
@@ -44,5 +46,4 @@ if __name__ == "__main__":
     result = simulator.run(transpiled_qc, shots=1000).result()
     counts = result.get_counts()
 
-    print("\n--- Measurement Outcomes (Sampled Bitstrings) ---")
-    print(counts)
+    print("\n--- Measurement Outcomes (Sampled Bi
