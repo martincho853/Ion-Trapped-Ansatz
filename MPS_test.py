@@ -46,4 +46,18 @@ if __name__ == "__main__":
     result = simulator.run(transpiled_qc, shots=1000).result()
     counts = result.get_counts()
 
-    print("\n--- Measurement Outcomes (Sampled Bi
+    print("\n--- Measurement Outcomes (Sampled Bitstrings) ---")
+    print(counts)
+
+    # counts is the dict you got from result.get_counts()
+    labels = sorted(counts.keys())
+    values = [counts[k] for k in labels]
+
+    plt.figure(figsize=(8, 5))
+    plt.bar(labels, values, color="steelblue", edgecolor="black")
+    plt.xlabel("Bitstring outcome")
+    plt.ylabel("Counts")
+    plt.title("Measurement Outcomes")
+    plt.xticks(rotation=45, ha="right")
+    plt.tight_layout()
+    plt.show()
