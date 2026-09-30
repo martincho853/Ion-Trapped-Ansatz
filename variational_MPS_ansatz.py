@@ -109,37 +109,172 @@ def make_energy_fn(qc, theta, H):
         return float(np.real(Statevector(bound).expectation_value(H)))
     return energy
 
+
+# ----------------------------------------------------------------------------
+# Analytic gradient (adjoint method)
+# ----------------------------------------------------------------------------
+# Exact dE/dtheta for every parameter at the cost of ~3 statevector passes,
+# instead of ~n_params passes for finite differences. Only supports the gates
+# the ansatz uses: ry, rz, cu.
+
+def _gate(name, v):
+    if name == "ry":
+        c, s = np.cos(v[0] / 2), np.sin(v[0] / 2)
+        return np.array([[c, -s], [s, c]], dtype=complex)
+    if name == "rz":
+        return np.diag([np.exp(-0.5j * v[0]), np.exp(0.5j * v[0])])
+    if name == "cu":
+        th, ph, la, ga = v
+        c, s = np.cos(th / 2), np.sin(th / 2)
+        u = np.exp(1j * ga) * np.array([[c, -np.exp(1j * la) * s],
+                                        [np.exp(1j * ph) * s, np.exp(1j * (ph + la)) * c]])
+        return _controlled(u, identity=True)
+    raise ValueError(f"unsupported gate {name}")
+
+
+def _dgate(name, v, j):
+    """Derivative of _gate(name, v) with respect to its j-th parameter."""
+    if name == "ry":
+        c, s = np.cos(v[0] / 2), np.sin(v[0] / 2)
+        return 0.5 * np.array([[-s, -c], [c, -s]], dtype=complex)
+    if name == "rz":
+        return np.diag([-0.5j * np.exp(-0.5j * v[0]), 0.5j * np.exp(0.5j * v[0])])
+    if name == "cu":
+        th, ph, la, ga = v
+        c, s = np.cos(th / 2), np.sin(th / 2)
+        e_l, e_p, e_pl = np.exp(1j * la), np.exp(1j * ph), np.exp(1j * (ph + la))
+        if j == 0:
+            du = 0.5 * np.array([[-s, -e_l * c], [e_p * c, -e_pl * s]])
+        elif j == 1:
+            du = np.array([[0, 0], [1j * e_p * s, 1j * e_pl * c]])
+        elif j == 2:
+            du = np.array([[0, -1j * e_l * s], [0, 1j * e_pl * c]])
+        else:
+            du = 1j * np.array([[c, -e_l * s], [e_p * s, e_pl * c]])
+        return _controlled(np.exp(1j * ga) * du, identity=False)
+    raise ValueError(f"unsupported gate {name}")
+
+
+def _controlled(u, identity):
+    """4x4 matrix in (control, target) order; |0><0| block is I or 0."""
+    g = np.zeros((4, 4), dtype=complex)
+    if identity:
+        g[0, 0] = g[1, 1] = 1.0
+    g[2:, 2:] = u
+    return g
+
+
+def _apply(m, psi, axes):
+    """Apply a 1- or 2-qubit matrix `m` to the tensor `psi` on `axes`."""
+    k = len(axes)
+    m = m.reshape([2] * (2 * k))
+    out = np.tensordot(m, psi, axes=(list(range(k, 2 * k)), axes))
+    return np.moveaxis(out, list(range(k)), axes)
+
+
+def make_energy_and_grad_fn(qc, theta, H):
+    """
+    Returns f(x) -> (E, dE/dx) for scipy.optimize.minimize(..., jac=True).
+    Same energy as make_energy_fn, plus the exact gradient.
+    """
+    n = qc.num_qubits
+    index = {p: i for i, p in enumerate(theta)}
+    program = []   # (gate name, tensor axes, param indices (-1 = constant), constants)
+    for inst in qc.data:
+        op = inst.operation
+        # statevector tensor axis for qubit q is n-1-q (qiskit little-endian)
+        axes = [n - 1 - qc.find_bit(q).index for q in inst.qubits]
+        idx = [index.get(p, -1) if hasattr(p, "parameters") else -1 for p in op.params]
+        const = [0.0 if i >= 0 else float(p) for i, p in zip(idx, op.params)]
+        program.append((op.name, axes, idx, const))
+    H_mat = H.to_matrix(sparse=True)
+
+    def energy_and_grad(x):
+        vals = [[x[i] if i >= 0 else c for i, c in zip(idx, const)]
+                for _, _, idx, const in program]
+        psi = np.zeros([2] * n, dtype=complex)
+        psi[(0,) * n] = 1.0
+        for (name, axes, _, _), v in zip(program, vals):
+            psi = _apply(_gate(name, v), psi, axes)
+
+        lam = (H_mat @ psi.reshape(-1)).reshape([2] * n)
+        energy = float(np.real(np.vdot(psi, lam)))
+
+        grad = np.zeros(len(x))
+        for (name, axes, idx, _), v in zip(reversed(program), reversed(vals)):
+            u_dag = _gate(name, v).conj().T
+            psi = _apply(u_dag, psi, axes)          # state before this gate
+            for j, i in enumerate(idx):
+                if i >= 0:
+                    dpsi = _apply(_dgate(name, v, j), psi, axes)
+                    grad[i] += 2 * np.real(np.vdot(lam, dpsi))
+            lam = _apply(u_dag, lam, axes)
+        return energy, grad
+
+    return energy_and_grad
+
+def product_state_energy(n_orb: int, J: float = 1.0, g: float = 1.0,
+                         n_starts: int = 20, seed: int = 0) -> float:
+    """
+    Lowest TFIM energy over product states |phi_0> x ... x |phi_{n-1}>, with
+    |phi_i> = cos(t_i/2)|0> + sin(t_i/2)|1>, so <Z_i> = cos t_i, <X_i> = sin t_i:
+        E(t) = -J sum cos t_i cos t_{i+1} - g sum sin t_i
+    The "zero entanglement" baseline: a VQE stuck at this value found no
+    useful entanglement.
+    """
+    def energy(t):
+        return -J * np.sum(np.cos(t[:-1]) * np.cos(t[1:])) - g * np.sum(np.sin(t))
+
+    rng = np.random.default_rng(seed)
+    return float(min(minimize(energy, rng.uniform(-np.pi, np.pi, n_orb)).fun
+                     for _ in range(n_starts)))
+
+
 # ----------------------------------------------------------------------------
 # Single experiment, parameterized by problem size
 # ----------------------------------------------------------------------------
 
 def run_experiment(n_orb: int, n_aux: int, n_layers: int,
                     J: float = 1.0, g: float = 1.0,
-                    seed: int = 0, maxiter: int = 200,
+                    seed: int = 0, n_seeds: int = 1, maxiter: int = 2000,
                     verbose: bool = True) -> dict:
     """
     Build the QCMPS ansatz for a TFIM of `n_orb` sites, optimize it, and
     compare against the exact ground-state energy.
- 
-    Returns a dict with the sizing info, the optimization result and the
-    error vs. exact diagonalization, so you can loop over this and collect
-    results (e.g. into a DataFrame) without touching global state.
+
+    The optimization is repeated from `n_seeds` random starting points
+    (seeds seed, seed+1, ...) and the lowest energy is kept, since a single
+    start can get stuck in a local minimum (typically the product state).
+
+    Returns a dict with the sizing info, the optimization result of the best
+    seed and the error vs. exact diagonalization, so you can loop over this
+    and collect results (e.g. into a DataFrame) without touching global state.
     """
     qc, theta = build_ansatz(n_orb, n_aux, n_layers)
     n_params = len(theta)
- 
+
     H_full = tfim(n_orb, num_qubits=qc.num_qubits, offset=n_aux, J=J, g=g)
     H_small = tfim(n_orb, num_qubits=n_orb, J=J, g=g)
     exact = float(np.linalg.eigvalsh(H_small.to_matrix())[0])
- 
-    rng = np.random.default_rng(seed)
-    x0 = rng.normal(scale=0.5, size=n_params)
- 
-    energy = make_energy_fn(qc, theta, H_full)
-    initial_energy = energy(x0)
- 
-    res = minimize(energy, x0, method="L-BFGS-B", options={"maxiter": maxiter})
- 
+
+    energy_and_grad = make_energy_and_grad_fn(qc, theta, H_full)
+
+    runs = []
+    for s in range(seed, seed + n_seeds):
+        rng = np.random.default_rng(s)
+        x0 = rng.normal(scale=0.5, size=n_params)
+        history = [energy_and_grad(x0)[0]]   # energy after every iteration
+
+        def record(intermediate_result):
+            history.append(float(intermediate_result.fun))
+
+        res = minimize(energy_and_grad, x0, jac=True, method="L-BFGS-B",
+                       callback=record,
+                       options={"maxiter": maxiter, "maxfun": 10 * maxiter})
+        runs.append((s, res, history))
+
+    best_seed, res, history = min(runs, key=lambda r: r[1].fun)
+
     result = {
         "n_orb": n_orb,
         "n_aux": n_aux,
@@ -147,36 +282,138 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int,
         "bond_dim": 2 ** n_aux,
         "n_qubits": qc.num_qubits,
         "n_params": n_params,
-        "initial_energy": initial_energy,
+        "initial_energy": history[0],
         "vqe_energy": float(res.fun),
         "exact_energy": exact,
+        "product_energy": product_state_energy(n_orb, J=J, g=g),
         "error": float(res.fun - exact),
         "converged": bool(res.success),
         "n_iter": int(res.nit),
+        "message": str(res.message),
+        "seed": best_seed,
+        "seed_errors": [float(r.fun - exact) for _, r, _ in runs],
+        "history": history,
     }
- 
+
     if verbose:
         print(f"N_orb={n_orb} N_aux={n_aux} (D={result['bond_dim']}) "
               f"N_layers={n_layers}  ->  qubits={result['n_qubits']}, "
               f"params={n_params}")
-        print(f"  initial energy: {initial_energy:.6f}")
+        if n_seeds > 1:
+            print(f"  errors per seed: "
+                  + "  ".join(f"{e:.1e}" for e in result["seed_errors"]))
+            print(f"  best seed:      {best_seed}")
+        print(f"  initial energy: {result['initial_energy']:.6f}")
         print(f"  VQE energy:     {result['vqe_energy']:.6f}")
         print(f"  exact energy:   {exact:.6f}")
+        print(f"  product state:  {result['product_energy']:.6f}")
         print(f"  error:          {result['error']:.2e}")
- 
+        print(f"  converged:      {result['converged']} after {result['n_iter']} "
+              f"iterations ({result['message']})")
+
     return result
- 
- 
+
+
+# ----------------------------------------------------------------------------
+# Plots
+# ----------------------------------------------------------------------------
+
+INK, INK_MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
+SERIES = ["#2a78d6", "#eb6834", "#1baf7a"]   # categorical slots 1-3
+
+
+def _style(ax, xlabel, ylabel, title):
+    ax.set_yscale("log")
+    ax.set_xlabel(xlabel, color=INK_MUTED)
+    ax.set_ylabel(ylabel, color=INK_MUTED)
+    ax.set_title(title, color=INK, loc="left", fontsize=11)
+    ax.grid(True, which="major", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(GRID)
+    ax.tick_params(colors=INK_MUTED, length=0)
+
+
+def _error_panel(ax, results, x_key, xlabel, title):
+    xs = [r[x_key] for r in results]
+    for x, r in zip(xs, results):             # every seed, to show local minima
+        ax.scatter([x] * len(r["seed_errors"]), r["seed_errors"], s=28,
+                   color="none", edgecolor=INK_MUTED, linewidth=1, zorder=2)
+    ax.plot(xs, [r["error"] for r in results], color=SERIES[0],
+            linewidth=2, marker="o", markersize=7, zorder=3)
+    ax.set_xticks(xs)
+    _style(ax, xlabel, "energy error (VQE − exact)", title)
+
+
+def plot_results(bond_sweep, size_sweep, path="vqe_results.png"):
+    """
+    One figure, three panels:
+      1. error vs bond dimension D (fixed n_orb)
+      2. error vs number of orbitals (fixed D)
+      3. convergence (error per iteration) of the best seed in the D sweep
+    Grey circles are the individual seeds.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6), facecolor="#fcfcfb")
+    for ax in axes:
+        ax.set_facecolor("#fcfcfb")
+
+    n_orb = bond_sweep[0]["n_orb"]
+    _error_panel(axes[0], bond_sweep, "bond_dim", "bond dimension D",
+                 f"Error vs D  (N_orb = {n_orb})")
+    D = size_sweep[0]["bond_dim"]
+    _error_panel(axes[1], size_sweep, "n_orb", "number of orbitals N_orb",
+                 f"Error vs size  (D = {D})")
+
+    ax = axes[2]
+    for color, r in zip(SERIES, bond_sweep):
+        err = np.array(r["history"]) - r["exact_energy"]
+        ax.plot(np.arange(len(err)), err, color=color, linewidth=2,
+                label=f"D = {r['bond_dim']}")
+        ax.annotate(f"D = {r['bond_dim']}", (len(err) - 1, err[-1]),
+                    xytext=(6, 0), textcoords="offset points",
+                    va="center", fontsize=9, color=INK)
+    _style(ax, "iteration", "energy error (VQE − exact)",
+           f"Convergence of the best seed  (N_orb = {n_orb})")
+    ax.legend(frameon=False, labelcolor=INK)
+
+    fig.legend(handles=[
+        Line2D([], [], color=SERIES[0], linewidth=2, marker="o", markersize=7,
+               label="best seed"),
+        Line2D([], [], color="none", marker="o", markersize=6,
+               markeredgecolor=INK_MUTED, label="each seed"),
+    ], loc="upper center", ncol=2, frameon=False, labelcolor=INK,
+        bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 if __name__ == "__main__":
+    N_SEEDS = 5
+
     # Single run, same as before
     run_experiment(n_orb=4, n_aux=1, n_layers=1)
- 
+
     print("\n--- Sweep over bond dimension (n_aux) at fixed problem size ---")
+    bond_sweep = []
     for n_aux in [1, 2, 3]:
-        run_experiment(n_orb=4, n_aux=n_aux, n_layers=1)
+        bond_sweep.append(run_experiment(n_orb=6, n_aux=n_aux, n_layers=2,
+                                         n_seeds=N_SEEDS))
         print()
- 
+
     print("--- Sweep over problem size (n_orb) at fixed bond dimension ---")
+    size_sweep = []
     for n_orb in [2, 4, 6]:
-        run_experiment(n_orb=n_orb, n_aux=1, n_layers=1)
+        size_sweep.append(run_experiment(n_orb=n_orb, n_aux=1, n_layers=2,
+                                         n_seeds=N_SEEDS))
         print()
+
+    print(f"plots saved to {plot_results(bond_sweep, size_sweep)}")
