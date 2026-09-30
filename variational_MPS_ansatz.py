@@ -50,8 +50,8 @@ def apply_block(qc: QuantumCircuit, qubits, params, n_layers: int):
         qc.rz(next(p), q)
     for _ in range(n_layers):
         for a, b in combinations(qubits, 2):   # AU: all pairs, 3-param CU
-        # for a in range(len(qubits) - 1):   # LU: neighbouring pairs, 3-param CU
-        #     b = a + 1
+        #for a in range(len(qubits) - 1):   # LU: neighbouring pairs, 3-param CU
+            #b = a + 1
             qc.cu(next(p), next(p), next(p), 0.0, a, b)
         for q in qubits:
             qc.ry(next(p), q)
@@ -109,31 +109,74 @@ def make_energy_fn(qc, theta, H):
         return float(np.real(Statevector(bound).expectation_value(H)))
     return energy
 
+# ----------------------------------------------------------------------------
+# Single experiment, parameterized by problem size
+# ----------------------------------------------------------------------------
 
-if __name__ == "__main__":
-    N_ORB = 4      # number of orbitals (= number of blocks)
-    N_AUX = 1      # aux qubits -> D = 2**N_AUX. Try 2 to see the energy improve.
-    N_LAYERS = 1   # AU layers per block
-
-    qc, theta = build_ansatz(N_ORB, N_AUX, N_LAYERS)
-    print(f"qubits: {qc.num_qubits}  parameters: {len(theta)}  "
-          f"(per block: {params_per_block(1 + N_AUX, N_LAYERS)})")
-
-    H_full = tfim(N_ORB, num_qubits=qc.num_qubits, offset=N_AUX)
-    H_small = tfim(N_ORB, num_qubits=N_ORB)
-    exact = np.linalg.eigvalsh(H_small.to_matrix())[0]
-
-    rng = np.random.default_rng(0)
-    x0 = rng.normal(scale=0.5, size=len(theta))
-
+def run_experiment(n_orb: int, n_aux: int, n_layers: int,
+                    J: float = 1.0, g: float = 1.0,
+                    seed: int = 0, maxiter: int = 200,
+                    verbose: bool = True) -> dict:
+    """
+    Build the QCMPS ansatz for a TFIM of `n_orb` sites, optimize it, and
+    compare against the exact ground-state energy.
+ 
+    Returns a dict with the sizing info, the optimization result and the
+    error vs. exact diagonalization, so you can loop over this and collect
+    results (e.g. into a DataFrame) without touching global state.
+    """
+    qc, theta = build_ansatz(n_orb, n_aux, n_layers)
+    n_params = len(theta)
+ 
+    H_full = tfim(n_orb, num_qubits=qc.num_qubits, offset=n_aux, J=J, g=g)
+    H_small = tfim(n_orb, num_qubits=n_orb, J=J, g=g)
+    exact = float(np.linalg.eigvalsh(H_small.to_matrix())[0])
+ 
+    rng = np.random.default_rng(seed)
+    x0 = rng.normal(scale=0.5, size=n_params)
+ 
     energy = make_energy_fn(qc, theta, H_full)
-    print(f"initial energy: {energy(x0):.6f}")
-
-    res = minimize(energy, x0, method="L-BFGS-B", options={"maxiter": 200})
-    print(f"VQE energy:   {res.fun:.6f}")
-    print(f"exact energy: {exact:.6f}")
-    print(f"error:        {res.fun - exact:.2e}")
-
-    # Sampling version of the same circuit with the optimized parameters
-    seq = build_sequential_circuit(N_ORB, N_AUX, N_LAYERS, res.x)
-    print(f"sequential circuit uses {seq.num_qubits} qubits, {seq.num_clbits} classical bits")
+    initial_energy = energy(x0)
+ 
+    res = minimize(energy, x0, method="L-BFGS-B", options={"maxiter": maxiter})
+ 
+    result = {
+        "n_orb": n_orb,
+        "n_aux": n_aux,
+        "n_layers": n_layers,
+        "bond_dim": 2 ** n_aux,
+        "n_qubits": qc.num_qubits,
+        "n_params": n_params,
+        "initial_energy": initial_energy,
+        "vqe_energy": float(res.fun),
+        "exact_energy": exact,
+        "error": float(res.fun - exact),
+        "converged": bool(res.success),
+        "n_iter": int(res.nit),
+    }
+ 
+    if verbose:
+        print(f"N_orb={n_orb} N_aux={n_aux} (D={result['bond_dim']}) "
+              f"N_layers={n_layers}  ->  qubits={result['n_qubits']}, "
+              f"params={n_params}")
+        print(f"  initial energy: {initial_energy:.6f}")
+        print(f"  VQE energy:     {result['vqe_energy']:.6f}")
+        print(f"  exact energy:   {exact:.6f}")
+        print(f"  error:          {result['error']:.2e}")
+ 
+    return result
+ 
+ 
+if __name__ == "__main__":
+    # Single run, same as before
+    run_experiment(n_orb=4, n_aux=1, n_layers=1)
+ 
+    print("\n--- Sweep over bond dimension (n_aux) at fixed problem size ---")
+    for n_aux in [1, 2, 3]:
+        run_experiment(n_orb=4, n_aux=n_aux, n_layers=1)
+        print()
+ 
+    print("--- Sweep over problem size (n_orb) at fixed bond dimension ---")
+    for n_orb in [2, 4, 6]:
+        run_experiment(n_orb=n_orb, n_aux=1, n_layers=1)
+        print()
