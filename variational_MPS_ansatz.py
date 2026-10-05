@@ -60,8 +60,12 @@ def apply_block(qc: QuantumCircuit, qubits, params, n_layers: int):
     assert leftover == 0, f"{leftover} unused parameters"
 
 
-def build_ansatz(n_orb: int, n_aux: int, n_layers: int):
-    """Fresh-qubit-per-orbital version (no reset) for exact simulation."""
+def build_ansatz(n_orb: int, n_aux: int, n_layers: int, barriers: bool = False):
+    """
+    Fresh-qubit-per-orbital version (no reset) for exact simulation.
+    barriers=True inserts a labelled barrier before each block, only to make
+    drawings readable; it does not change the state.
+    """
     aux = QuantumRegister(n_aux, "aux")
     orb = QuantumRegister(n_orb, "orb")
     qc = QuantumCircuit(aux, orb)
@@ -70,8 +74,33 @@ def build_ansatz(n_orb: int, n_aux: int, n_layers: int):
     theta = ParameterVector("t", n_orb * per)
     for k in range(n_orb):
         qubits = [orb[k]] + list(aux)
+        if barriers:
+            qc.barrier(label=f"block {k}")
         apply_block(qc, qubits, theta[k * per:(k + 1) * per], n_layers)
     return qc, theta
+
+
+def draw_circuit(n_orb: int, n_aux: int, n_layers: int, params=None,
+                 filename: str | None = None, fold: int = 120):
+    """
+    Print the ansatz as text and, if `filename` is given, save it as an image.
+
+    params=None draws the symbolic circuit (t[0], t[1], ...); pass the
+    optimized parameters (run_experiment(...)["params"]) to see the values.
+    The image needs `pip install pylatexenc`; without it only the text is
+    printed. Keep the sizes small: the drawing grows with every gate.
+    """
+    qc, theta = build_ansatz(n_orb, n_aux, n_layers, barriers=True)
+    if params is not None:
+        qc = qc.assign_parameters(dict(zip(theta, np.round(params, 3))))
+    print(qc.draw("text", fold=fold))
+    if filename is not None:
+        try:
+            qc.draw("mpl", filename=filename, fold=-1)
+            print(f"circuit saved to {filename}")
+        except ImportError as err:      # MissingOptionalLibraryError
+            print(f"could not save {filename}: {err}")
+    return qc
 
 
 def build_sequential_circuit(n_orb: int, n_aux: int, n_layers: int, x):
@@ -115,7 +144,25 @@ def make_energy_fn(qc, theta, H):
 # ----------------------------------------------------------------------------
 # Exact dE/dtheta for every parameter at the cost of ~3 statevector passes,
 # instead of ~n_params passes for finite differences. Only supports the gates
-# the ansatz uses: ry, rz, cu.
+# the ansatzes use: ry, rz, u, cu.
+
+def _u3(th, ph, la):
+    """Qiskit's U(theta, phi, lambda) single-qubit matrix."""
+    c, s = np.cos(th / 2), np.sin(th / 2)
+    return np.array([[c, -np.exp(1j * la) * s],
+                     [np.exp(1j * ph) * s, np.exp(1j * (ph + la)) * c]])
+
+
+def _du3(th, ph, la, j):
+    """Derivative of _u3 with respect to its j-th parameter."""
+    c, s = np.cos(th / 2), np.sin(th / 2)
+    e_l, e_p, e_pl = np.exp(1j * la), np.exp(1j * ph), np.exp(1j * (ph + la))
+    if j == 0:
+        return 0.5 * np.array([[-s, -e_l * c], [e_p * c, -e_pl * s]])
+    if j == 1:
+        return np.array([[0, 0], [1j * e_p * s, 1j * e_pl * c]])
+    return np.array([[0, -1j * e_l * s], [0, 1j * e_pl * c]])
+
 
 def _gate(name, v):
     if name == "ry":
@@ -123,12 +170,11 @@ def _gate(name, v):
         return np.array([[c, -s], [s, c]], dtype=complex)
     if name == "rz":
         return np.diag([np.exp(-0.5j * v[0]), np.exp(0.5j * v[0])])
+    if name == "u":
+        return _u3(*v)
     if name == "cu":
         th, ph, la, ga = v
-        c, s = np.cos(th / 2), np.sin(th / 2)
-        u = np.exp(1j * ga) * np.array([[c, -np.exp(1j * la) * s],
-                                        [np.exp(1j * ph) * s, np.exp(1j * (ph + la)) * c]])
-        return _controlled(u, identity=True)
+        return _controlled(np.exp(1j * ga) * _u3(th, ph, la), identity=True)
     raise ValueError(f"unsupported gate {name}")
 
 
@@ -139,18 +185,11 @@ def _dgate(name, v, j):
         return 0.5 * np.array([[-s, -c], [c, -s]], dtype=complex)
     if name == "rz":
         return np.diag([-0.5j * np.exp(-0.5j * v[0]), 0.5j * np.exp(0.5j * v[0])])
+    if name == "u":
+        return _du3(*v, j)
     if name == "cu":
         th, ph, la, ga = v
-        c, s = np.cos(th / 2), np.sin(th / 2)
-        e_l, e_p, e_pl = np.exp(1j * la), np.exp(1j * ph), np.exp(1j * (ph + la))
-        if j == 0:
-            du = 0.5 * np.array([[-s, -e_l * c], [e_p * c, -e_pl * s]])
-        elif j == 1:
-            du = np.array([[0, 0], [1j * e_p * s, 1j * e_pl * c]])
-        elif j == 2:
-            du = np.array([[0, -1j * e_l * s], [0, 1j * e_pl * c]])
-        else:
-            du = 1j * np.array([[c, -e_l * s], [e_p * s, e_pl * c]])
+        du = 1j * _u3(th, ph, la) if j == 3 else _du3(th, ph, la, j)
         return _controlled(np.exp(1j * ga) * du, identity=False)
     raise ValueError(f"unsupported gate {name}")
 
@@ -172,28 +211,36 @@ def _apply(m, psi, axes):
     return np.moveaxis(out, list(range(k)), axes)
 
 
-def make_energy_and_grad_fn(qc, theta, H):
+def make_energy_and_grad_fn(qc, theta, H, psi0=None):
     """
     Returns f(x) -> (E, dE/dx) for scipy.optimize.minimize(..., jac=True).
     Same energy as make_energy_fn, plus the exact gradient.
+    H: a SparsePauliOp, or directly a (dense or sparse) matrix in qiskit
+    qubit order. psi0: initial statevector (qiskit order); default |0...0>.
     """
     n = qc.num_qubits
     index = {p: i for i, p in enumerate(theta)}
     program = []   # (gate name, tensor axes, param indices (-1 = constant), constants)
     for inst in qc.data:
         op = inst.operation
+        if op.name == "barrier":            # drawing aid only, acts as identity
+            continue
         # statevector tensor axis for qubit q is n-1-q (qiskit little-endian)
         axes = [n - 1 - qc.find_bit(q).index for q in inst.qubits]
         idx = [index.get(p, -1) if hasattr(p, "parameters") else -1 for p in op.params]
         const = [0.0 if i >= 0 else float(p) for i, p in zip(idx, op.params)]
         program.append((op.name, axes, idx, const))
-    H_mat = H.to_matrix(sparse=True)
+    H_mat = H.to_matrix(sparse=True) if hasattr(H, "to_matrix") else H
+    if psi0 is None:
+        psi_init = np.zeros([2] * n, dtype=complex)
+        psi_init[(0,) * n] = 1.0
+    else:
+        psi_init = np.asarray(psi0, dtype=complex).reshape([2] * n)
 
     def energy_and_grad(x):
         vals = [[x[i] if i >= 0 else c for i, c in zip(idx, const)]
                 for _, _, idx, const in program]
-        psi = np.zeros([2] * n, dtype=complex)
-        psi[(0,) * n] = 1.0
+        psi = psi_init
         for (name, axes, _, _), v in zip(program, vals):
             psi = _apply(_gate(name, v), psi, axes)
 
@@ -228,6 +275,41 @@ def product_state_energy(n_orb: int, J: float = 1.0, g: float = 1.0,
     rng = np.random.default_rng(seed)
     return float(min(minimize(energy, rng.uniform(-np.pi, np.pi, n_orb)).fun
                      for _ in range(n_starts)))
+
+
+def best_mps(n_orb: int, bond_dim: int, J: float = 1.0, g: float = 1.0,
+             n_starts: int = 5):
+    """
+    Lowest-energy TFIM state over ALL MPS with bond dimension `bond_dim`, via
+    DMRG (quimb). Returns (energy, quimb MPS). A QCMPS circuit with n_aux aux
+    qubits is an MPS with D = 2**n_aux, so it can never go below this energy:
+    it is the target for the VQE.
+    Not reliable for bond_dim = 1 (use product_state_energy instead).
+    """
+    import quimb.tensor as qtn
+
+    builder = qtn.SpinHam1D(S=1 / 2)          # quimb spin operators = Pauli / 2
+    builder += -4.0 * J, "Z", "Z"
+    builder += -2.0 * g, "X"
+    H = builder.build_mpo(n_orb)
+
+    best = (np.inf, None)
+    for s in range(n_starts):
+        dmrg = qtn.DMRG2(H, bond_dims=[bond_dim], cutoffs=1e-14,
+                         p0=qtn.MPS_rand_state(n_orb, bond_dim, seed=s))
+        dmrg.solve(tol=1e-13, max_sweeps=300, verbosity=0)
+        polish = qtn.DMRG1(H, bond_dims=[bond_dim], p0=dmrg.state)
+        polish.solve(tol=1e-14, max_sweeps=300, verbosity=0)
+        for d in (dmrg, polish):
+            if d.energy.real < best[0]:
+                best = (float(d.energy.real), d.state.copy())
+    return best
+
+
+def best_mps_energy(n_orb: int, bond_dim: int, J: float = 1.0, g: float = 1.0,
+                    n_starts: int = 5) -> float:
+    """Energy of best_mps: the lowest TFIM energy any MPS with this D can reach."""
+    return best_mps(n_orb, bond_dim, J=J, g=g, n_starts=n_starts)[0]
 
 
 # ----------------------------------------------------------------------------
@@ -293,6 +375,7 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int,
         "seed": best_seed,
         "seed_errors": [float(r.fun - exact) for _, r, _ in runs],
         "history": history,
+        "params": res.x,
     }
 
     if verbose:
@@ -396,9 +479,92 @@ def plot_results(bond_sweep, size_sweep, path="vqe_results.png"):
     return path
 
 
+def plot_layer_sweep(results, best_mps_error=None, path="vqe_layers.png"):
+    """
+    Error vs number of layers, one line per bond dimension D (all `results`
+    for the same n_orb). Hollow circles are the individual seeds.
+    best_mps_error = {D: best possible MPS error} (e.g. from best_mps_energy)
+    is drawn as a dashed line in the colour of that D: the floor the circuit
+    could reach with enough layers. A best MPS that is exact (error ~ 0) has
+    no line, since 0 does not fit on a log axis.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    floor = 1e-12   # keep values that are numerically ~0 on the log axis
+    dims = sorted({r["bond_dim"] for r in results})
+    best_mps_error = best_mps_error or {}
+
+    # end labels in one column right of the last layer, stacked top to bottom
+    # at least `gap` decades apart so close values don't overlap
+    gap = 0.3
+    ends = {D: max(max((r for r in results if r["bond_dim"] == D),
+                       key=lambda r: r["n_layers"])["error"], floor)
+            for D in dims}
+    label_y, prev = {}, np.inf
+    for D in sorted(dims, key=lambda D: -ends[D]):
+        prev = min(np.log10(ends[D]), prev - gap)
+        label_y[D] = 10 ** prev
+
+    fig, ax = plt.subplots(figsize=(8, 5.4), facecolor="#fcfcfb")
+    ax.set_facecolor("#fcfcfb")
+    handles = []
+    for i, (color, D) in enumerate(zip(SERIES, dims)):
+        rs = sorted((r for r in results if r["bond_dim"] == D),
+                    key=lambda r: r["n_layers"])
+        xs = np.array([r["n_layers"] for r in rs]) + 0.08 * (i - 1)  # small offset per D
+        for x, r in zip(xs, rs):
+            ax.scatter([x] * len(r["seed_errors"]),
+                       np.maximum(r["seed_errors"], floor), s=28,
+                       color="none", edgecolor=color, linewidth=1, zorder=2)
+        best = np.maximum([r["error"] for r in rs], floor)
+        ax.plot(xs, best, color=color, linewidth=2, marker="o", markersize=7,
+                zorder=3)
+        ax.text(max(r["n_layers"] for r in results) + 0.2, label_y[D],
+                f"D = {D}", va="center", fontsize=9, color=INK)
+        label = f"D = {D}"
+        ref = best_mps_error.get(D)
+        if ref is not None and ref > floor:
+            ax.hlines(ref, min(r["n_layers"] for r in results) - 0.4,
+                      max(r["n_layers"] for r in results) + 0.15,
+                      color=color, linewidth=1.5, linestyle="--", zorder=1)
+        elif ref is not None:
+            label += "  (best MPS is exact)"
+        handles.append(Line2D([], [], color=color, linewidth=2, marker="o",
+                              markersize=7, label=label))
+
+    handles += [
+        Line2D([], [], color="none", marker="o", markersize=6,
+               markeredgecolor=INK_MUTED, label="each seed"),
+        Line2D([], [], color=INK_MUTED, linewidth=1.5, linestyle="--",
+               label="best possible MPS with that D (DMRG)"),
+    ]
+    layers = sorted({r["n_layers"] for r in results})
+    ax.set_xticks(layers)
+    ax.set_xlim(layers[0] - 0.4, layers[-1] + 0.6)
+    entangler = results[0].get("entangler")
+    _style(ax, "number of layers N_layers", "energy error (VQE − exact)",
+           f"Error vs number of layers  (N_orb = {results[0]['n_orb']}"
+           + (f", {entangler})" if entangler else ")"))
+    ax.legend(handles=handles, frameon=False, labelcolor=INK, fontsize=9,
+              loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 if __name__ == "__main__":
     N_SEEDS = 5
 
+    # Small instance of the ansatz used in the sweeps, to see its structure
+    print("--- Ansatz structure (N_orb=2, N_aux=1, N_layers=2) ---")
+    draw_circuit(n_orb=2, n_aux=1, n_layers=1, filename="ansatz_circuit.png")
+    print()
+
+    '''
     # Single run, same as before
     run_experiment(n_orb=4, n_aux=1, n_layers=1)
 
@@ -417,3 +583,4 @@ if __name__ == "__main__":
         print()
 
     print(f"plots saved to {plot_results(bond_sweep, size_sweep)}")
+'''
