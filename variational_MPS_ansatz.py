@@ -430,7 +430,7 @@ def _error_panel(ax, results, x_key, xlabel, title):
     _style(ax, xlabel, "energy error (VQE − exact)", title)
 
 
-def plot_results(bond_sweep, size_sweep, path="vqe_results.png"):
+def plot_results(bond_sweep, size_sweep, hamiltonian, path="vqe_results.png"):
     """
     One figure, three panels:
       1. error vs bond dimension D (fixed n_orb)
@@ -466,14 +466,18 @@ def plot_results(bond_sweep, size_sweep, path="vqe_results.png"):
            f"Convergence of the best seed  (N_orb = {n_orb})")
     ax.legend(frameon=False, labelcolor=INK)
 
+    fig.suptitle(f"QCMPS-VQE: error vs bond dimension and system size ({hamiltonian})",
+        fontsize=13, fontweight="bold", color=INK, y=0.995)
+
     fig.legend(handles=[
         Line2D([], [], color=SERIES[0], linewidth=2, marker="o", markersize=7,
                label="best seed"),
         Line2D([], [], color="none", marker="o", markersize=6,
                markeredgecolor=INK_MUTED, label="each seed"),
     ], loc="upper center", ncol=2, frameon=False, labelcolor=INK,
-        bbox_to_anchor=(0.5, 1.02))
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+        bbox_to_anchor=(0.5, 0.94))            # was 1.02: now sits under the title
+
+    fig.tight_layout(rect=(0, 0, 1, 0.86))     # was 0.93: leaves room for title + legend
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path
@@ -559,14 +563,6 @@ def plot_layer_sweep(results, best_mps_error=None, path="vqe_layers.png"):
 if __name__ == "__main__":
     N_SEEDS = 5
 
-    # Small instance of the ansatz used in the sweeps, to see its structure
-    print("--- Ansatz structure (N_orb=2, N_aux=1, N_layers=2) ---")
-    draw_circuit(n_orb=2, n_aux=1, n_layers=1, filename="ansatz_circuit.png")
-    print()
-
-    '''
-    # Single run, same as before
-    run_experiment(n_orb=4, n_aux=1, n_layers=1)
 
     print("\n--- Sweep over bond dimension (n_aux) at fixed problem size ---")
     bond_sweep = []
@@ -583,4 +579,3 @@ if __name__ == "__main__":
         print()
 
     print(f"plots saved to {plot_results(bond_sweep, size_sweep)}")
-'''

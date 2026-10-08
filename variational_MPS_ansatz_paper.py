@@ -36,8 +36,9 @@ from scipy.optimize import minimize
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
 from qiskit.circuit import ParameterVector
 
+from hamiltonians_to_test import tfim,h2_hamiltonian,h4_hamiltonian,heisenberg_xxz
+
 from variational_MPS_ansatz import (
-    tfim,
     make_energy_and_grad_fn,
     product_state_energy,
     best_mps_energy,
@@ -64,7 +65,7 @@ def params_per_block(n_q: int, n_layers: int, entangler: str = "LU") -> int:
     return 3 * n_q + n_layers * (3 * n_ent + 3 * n_q)
 
 
-def apply_block(qc: QuantumCircuit, qubits, params, n_layers: int,
+def apply_block(qc: QuantumCircuit, qubits: int, params, n_layers: int,
                 entangler: str = "LU"):
     """Apply one circuit block on `qubits` (qubits[0] = physical), consuming `params` in order."""
     p = iter(params)
@@ -160,6 +161,7 @@ def draw_circuit(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
 def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
                     J: float = 1.0, g: float = 1.0,
                     seed: int = 0, n_seeds: int = 1, maxiter: int = 2000,
+                    hamiltonian: str = "tfim",
                     verbose: bool = True) -> dict:
     """
     Build the QCMPS ansatz for a TFIM of `n_orb` sites, optimize it, and
@@ -175,9 +177,20 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
     """
     qc, theta = build_ansatz(n_orb, n_aux, n_layers, entangler)
     n_params = len(theta)
-
-    H_full = tfim(n_orb, num_qubits=qc.num_qubits, offset=n_aux, J=J, g=g)
-    H_small = tfim(n_orb, num_qubits=n_orb, J=J, g=g)
+    if hamiltonian == "tfim":
+        H_full = tfim(n_orb, num_qubits=qc.num_qubits, offset=n_aux, J=J, g=g)
+        H_small = tfim(n_orb, num_qubits=n_orb, offset=0, J=J, g=g)
+    elif hamiltonian == "h2":
+        H_full = h2_hamiltonian(num_qubits=qc.num_qubits, offset=n_aux)
+        H_small = h2_hamiltonian(num_qubits=n_orb, offset=0)
+    elif hamiltonian == "h4":
+        H_full = h4_hamiltonian(num_qubits=qc.num_qubits, offset=n_aux)
+        H_small = h4_hamiltonian(num_qubits=n_orb)
+    elif hamiltonian == "heisenberg_xxz":
+        H_full = heisenberg_xxz(n_orb, num_qubits=qc.num_qubits, offset=n_aux, J=J, delta=g)
+        H_small = heisenberg_xxz(n_orb, num_qubits=n_orb, offset=0, J=J, delta=g)
+    else: 
+        raise ValueError(f"unknown hamiltonian {hamiltonian!r}, use 'tfim', 'h2' , 'h4' or 'heisenberg_xxz'")
     exact = float(np.linalg.eigvalsh(H_small.to_matrix())[0])
 
     energy_and_grad = make_energy_and_grad_fn(qc, theta, H_full)
@@ -242,7 +255,8 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
 if __name__ == "__main__":
     N_SEEDS = 5
     ENTANGLER = "LU"   # "LU" (nearest neighbours, superconducting) or "AU"
-    N_LAYERS = 2
+    N_LAYERS = 4
+    HAMILTONIAN = "h4"  # "tfim", "h2", "h4" or "heisenberg_xxz"
 
     # Same circuit as the paper's Fig. 4(a): N_q = 4 qubits, N_l = 2
     print(f"--- {ENTANGLER} hardware circuit (N_orb=2, N_aux=3, N_layers={N_LAYERS}) ---")
@@ -250,9 +264,9 @@ if __name__ == "__main__":
                  sequential=True, filename=f"ansatz_circuit_{ENTANGLER}.png")
     print()
 
-    N_ORB = 6
+    N_ORB = 8
     AUX_SWEEP = [1, 2, 3]          # D = 2, 4, 8
-    LAYER_SWEEP = [1, 2, 3, 4]
+    LAYER_SWEEP = [4]
 
     # Every (D, N_layers) pair once; the D sweep below reuses N_LAYERS from it
     print(f"--- Sweep over bond dimension and number of layers (N_orb={N_ORB}) ---")
@@ -261,7 +275,7 @@ if __name__ == "__main__":
         for n_layers in LAYER_SWEEP:
             grid[n_aux, n_layers] = run_experiment(
                 n_orb=N_ORB, n_aux=n_aux, n_layers=n_layers, entangler=ENTANGLER,
-                n_seeds=N_SEEDS)
+                n_seeds=N_SEEDS, hamiltonian=HAMILTONIAN)
             print()
     bond_sweep = [grid[n_aux, N_LAYERS] for n_aux in AUX_SWEEP]
 
@@ -272,7 +286,7 @@ if __name__ == "__main__":
             size_sweep.append(grid[1, N_LAYERS])
             continue
         size_sweep.append(run_experiment(n_orb=n_orb, n_aux=1, n_layers=N_LAYERS,
-                                         entangler=ENTANGLER, n_seeds=N_SEEDS))
+                                         entangler=ENTANGLER, n_seeds=N_SEEDS,hamiltonian=HAMILTONIAN))
         print()
 
     # Reference: best energy any MPS with the same D can reach (DMRG)
@@ -282,8 +296,8 @@ if __name__ == "__main__":
     print("best possible MPS error: "
           + "  ".join(f"D={D}: {e:.2e}" for D, e in best_mps_error.items()))
 
-    path = plot_results(bond_sweep, size_sweep,
-                        path=f"vqe_results_{ENTANGLER}.png")
+    path = plot_results(bond_sweep, size_sweep,hamiltonian=HAMILTONIAN,
+                        path=(f"vqe_results_{ENTANGLER}_{HAMILTONIAN}.png"))
     print(f"plots saved to {path}")
     path = plot_layer_sweep(list(grid.values()), best_mps_error,
                             path=f"vqe_layers_{ENTANGLER}.png")
