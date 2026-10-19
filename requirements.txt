@@ -8,3 +8,4 @@ tensornetwork
 qiskit-nature
 quimb
 pylatexenc
+qiskit-algorithms

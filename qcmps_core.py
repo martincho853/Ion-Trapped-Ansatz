@@ -29,10 +29,27 @@ Two versions of the same circuit
   state is pure and the energy is exact. Layout: aux = 0..n_aux-1,
   orbital k = n_aux + k. Total qubits: n_orb + n_aux.
 
+Both give exactly the same measurement statistics, so the same energy.
+
+Energy modes (run_experiment(energy_mode=...))
+----------------------------------------------
+* "exact":   statevector of build_ansatz; exact energy and exact gradient.
+* "sampled": build_sequential_circuit run on qiskit-aer with `shots` shots,
+             one circuit per group of qubit-wise commuting Pauli terms (the
+             physical qubit is rotated to the measured basis before each
+             mid-circuit measurement). This is what hardware does: noisy
+             energies, no gradient, so only gradient-free optimizers.
+
 Gradient
 --------
 make_energy_and_grad_fn computes the exact gradient by the adjoint method
 (~3 statevector passes instead of ~n_params for finite differences).
+
+Optimizers
+----------
+"L_BFGS_B" is scipy's L-BFGS-B with the exact gradient (as before). Any other
+name is taken from qiskit_algorithms.optimizers (COBYLA, SPSA, NELDER_MEAD,
+POWELL, ADAM, SLSQP, ...); those that use gradients get the exact one.
 """
 
 from itertools import permutations
@@ -41,8 +58,19 @@ import numpy as np
 from scipy.optimize import minimize
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
 from qiskit.circuit import ParameterVector
+from qiskit.quantum_info import SparsePauliOp
 
-from hamiltonians_to_test import tfim, h2_hamiltonian, h4_hamiltonian, heisenberg_xxz
+from hamiltonians_to_test import (
+    MOLECULES,
+    _pauli_chars,
+    fermi_hubbard,
+    heisenberg_xxz,
+    j1j2_heisenberg,
+    mixed_field_ising,
+    molecule_hamiltonian,
+    number_operator,
+    tfim,
+)
 
 
 # ----------------------------------------------------------------------------
@@ -101,20 +129,28 @@ def build_ansatz(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
 
 
 def build_sequential_circuit(n_orb: int, n_aux: int, n_layers: int, x,
-                             entangler: str = "LU"):
+                             entangler: str = "LU", bases=None):
     """
     The real qubit-efficient circuit of the paper's Fig. 4: 1 + n_aux qubits,
-    measure + reset the physical qubit q0 after every block. Z-basis sampling
-    only. `x` = numeric parameters (or a ParameterVector, e.g. for drawing),
-    same ordering as in build_ansatz.
+    measure + reset the physical qubit q0 after every block. `x` = numeric
+    parameters (or a ParameterVector, e.g. for drawing), same ordering as in
+    build_ansatz. bases: measurement basis of every orbital, a string or list
+    of "X" / "Y" / "Z" (default all "Z"); q0 is rotated to that basis just
+    before its mid-circuit measurement.
     """
     q = QuantumRegister(1 + n_aux, "q")
     cr = ClassicalRegister(n_orb, "orb")
     qc = QuantumCircuit(q, cr)
+    bases = bases or "Z" * n_orb
 
     per = params_per_block(1 + n_aux, n_layers, entangler)
     for k in range(n_orb):
         apply_block(qc, list(q), x[k * per:(k + 1) * per], n_layers, entangler)
+        if bases[k] == "X":
+            qc.h(q[0])
+        elif bases[k] == "Y":
+            qc.sdg(q[0])
+            qc.h(q[0])
         qc.measure(q[0], cr[k])
         if k < n_orb - 1:
             qc.reset(q[0])
@@ -155,39 +191,99 @@ def draw_circuit(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
 # ----------------------------------------------------------------------------
 # Hamiltonians
 # ----------------------------------------------------------------------------
-HAMILTONIANS = ("tfim", "h2", "h4", "heisenberg_xxz")
-FIXED_N_ORB = {"h2": 4, "h4": 8}      # molecules fix the number of spin orbitals
+# name -> default model parameters. Spin chains and the Hubbard chain take any
+# n_orb (Hubbard: even); molecules fix n_orb to their number of spin orbitals.
+MODEL_DEFAULTS = {
+    "tfim":              dict(J=1.0, g=1.0),
+    "mixed_field_ising": dict(J=1.0, g=1.05, h=0.5),
+    "heisenberg_xxz":    dict(J=1.0, delta=1.0),
+    "j1j2_heisenberg":   dict(J1=1.0, J2=0.5),
+    "fermi_hubbard":     dict(t=1.0, U=4.0),
+    **{name: dict() for name in MOLECULES},
+}
+HAMILTONIANS = tuple(MODEL_DEFAULTS)
+FIXED_N_ORB = {name: n_so for name, (_, n_so, _) in MOLECULES.items()}
+FERMIONIC = ("fermi_hubbard", *MOLECULES)
 
 
-def get_hamiltonians(name: str, n_orb: int, n_aux: int, J: float = 1.0, g: float = 1.0):
+def _build(name, n_orb, num_qubits, offset, params):
+    if name == "tfim":
+        return tfim(n_orb, num_qubits, offset, **params)
+    if name == "mixed_field_ising":
+        return mixed_field_ising(n_orb, num_qubits, offset, **params)
+    if name == "heisenberg_xxz":
+        return heisenberg_xxz(n_orb, num_qubits, offset, **params)
+    if name == "j1j2_heisenberg":
+        return j1j2_heisenberg(n_orb, num_qubits, offset, **params)
+    if name == "fermi_hubbard":
+        return fermi_hubbard(n_orb, num_qubits, offset, **params)
+    return molecule_hamiltonian(name, num_qubits, offset)
+
+
+def get_model(name: str, n_orb: int, n_aux: int, params: dict | None = None,
+              particle_penalty: float | None = None) -> dict:
     """
-    Return (H_full, H_small) for the chosen model.
-
-    H_full acts on the whole simulated register (n_aux aux qubits, then the
-    n_orb orbital qubits: orbital i sits on qubit n_aux + i), and is what the
-    energy is evaluated with. H_small acts on the n_orb orbital qubits only
-    and gives the exact reference by diagonalization.
-    J, g: for "tfim" the coupling and the transverse field; for
-    "heisenberg_xxz" the coupling J and the anisotropy Delta = g.
-    "h2" / "h4" ignore J and g and need n_orb = 4 / 8.
+    Everything run_experiment needs about a model:
+      H_small     : Hamiltonian on the n_orb orbital qubits (orbital i = qubit i),
+                    plus mu (N - N_e)^2 for fermionic models when mu > 0
+      H_full      : the same on the simulated register (orbital i = qubit n_aux + i)
+      n_electrons : electrons of the target state (None for spin models)
+      penalty     : mu actually used
+    params override MODEL_DEFAULTS[name]. particle_penalty mu (fermionic only;
+    default 2.0) keeps the VQE in the sector with the right number of
+    electrons: without it the lowest state of the qubit Hamiltonian may have
+    a different number of electrons. mu must exceed the energy gained by
+    adding or removing one electron; mu = 0 disables it.
     """
-    if name not in HAMILTONIANS:
+    if name not in MODEL_DEFAULTS:
         raise ValueError(f"unknown hamiltonian {name!r}, use one of {HAMILTONIANS}")
     if name in FIXED_N_ORB and n_orb != FIXED_N_ORB[name]:
         raise ValueError(f"{name} has {FIXED_N_ORB[name]} spin orbitals, "
                          f"so n_orb must be {FIXED_N_ORB[name]} (got {n_orb})")
+    params = {**MODEL_DEFAULTS[name], **(params or {})}
+
+    n_electrons, mu = None, 0.0
+    if name in FERMIONIC:
+        n_electrons = MOLECULES[name][2] if name in MOLECULES else n_orb // 2
+        mu = 2.0 if particle_penalty is None else particle_penalty
 
     def build(num_qubits, offset):
-        if name == "tfim":
-            return tfim(n_orb, num_qubits=num_qubits, offset=offset, J=J, g=g)
-        if name == "h2":
-            return h2_hamiltonian(num_qubits=num_qubits, offset=offset)
-        if name == "h4":
-            return h4_hamiltonian(num_qubits=num_qubits, offset=offset)
-        return heisenberg_xxz(n_orb, num_qubits=num_qubits, offset=offset,
-                              J=J, delta=g)
+        H = _build(name, n_orb, num_qubits, offset, params)
+        if mu > 0:
+            shifted = number_operator(n_orb, num_qubits, offset) - n_electrons * \
+                SparsePauliOp.from_sparse_list([("I", [offset], 1.0)], num_qubits)
+            H = (H + mu * (shifted @ shifted)).simplify()
+        return H
 
-    return build(n_aux + n_orb, n_aux), build(n_orb, 0)
+    return {"H_small": build(n_orb, 0), "H_full": build(n_aux + n_orb, n_aux),
+            "n_electrons": n_electrons, "penalty": mu, "params": params}
+
+
+def get_hamiltonians(name: str, n_orb: int, n_aux: int, J: float = 1.0, g: float = 1.0):
+    """
+    (H_full, H_small) for the chosen model, kept for older scripts. J, g are
+    the TFIM coupling and field, or the XXZ coupling and anisotropy (delta = g).
+    """
+    params = {"tfim": dict(J=J, g=g), "heisenberg_xxz": dict(J=J, delta=g)}.get(name)
+    model = get_model(name, n_orb, n_aux, params)
+    return model["H_full"], model["H_small"]
+
+
+def ground_energy(H, n_electrons: int | None = None) -> float:
+    """
+    Lowest eigenvalue of H (a SparsePauliOp on the orbital qubits). With
+    n_electrons, only basis states with that many 1s are kept, i.e. the
+    sector with that number of electrons (H conserves it for fermionic models).
+    """
+    M = H.to_matrix(sparse=True).tocsr()
+    if n_electrons is not None:
+        ones = np.array([bin(i).count("1") for i in range(M.shape[0])])
+        keep = np.flatnonzero(ones == n_electrons)
+        M = M[keep][:, keep]
+    if M.shape[0] <= 2048:
+        return float(np.linalg.eigvalsh(M.toarray())[0])
+    from scipy.sparse.linalg import eigsh
+    return float(eigsh(M, k=1, which="SA")[0][0])
 
 
 # ----------------------------------------------------------------------------
@@ -262,11 +358,16 @@ def _apply(m, psi, axes):
     return np.moveaxis(out, list(range(k)), axes)
 
 
-def make_energy_and_grad_fn(qc, theta, H, psi0=None):
+def make_energy_and_grad_fn(qc, theta, H, psi0=None, n_spectator: int = 0):
     """
-    Returns f(x) -> (E, dE/dx) for scipy.optimize.minimize(..., jac=True).
+    Returns f(x) -> (E, dE/dx) for scipy.optimize.minimize(..., jac=True);
+    f.energy(x) gives the energy alone (one forward pass, no gradient).
     H: a SparsePauliOp, or directly a (dense or sparse) matrix in qiskit
     qubit order. psi0: initial statevector (qiskit order); default |0...0>.
+    n_spectator: H acts only on the qubits above the first n_spectator ones
+    and is given on those qubits alone (e.g. the orbital Hamiltonian, with
+    the n_aux aux qubits as spectators), i.e. the full operator is H x I.
+    Much less memory than building H on the whole register.
     """
     n = qc.num_qubits
     index = {p: i for i, p in enumerate(theta)}
@@ -287,14 +388,28 @@ def make_energy_and_grad_fn(qc, theta, H, psi0=None):
     else:
         psi_init = np.asarray(psi0, dtype=complex).reshape([2] * n)
 
-    def energy_and_grad(x):
-        vals = [[x[i] if i >= 0 else c for i, c in zip(idx, const)]
+    def apply_H(psi):
+        # rows = the qubits H acts on (high bits), columns = spectators (low bits)
+        return (H_mat @ psi.reshape(-1, 2 ** n_spectator)).reshape([2] * n)
+
+    def values(x):
+        return [[x[i] if i >= 0 else c for i, c in zip(idx, const)]
                 for _, _, idx, const in program]
+
+    def forward(vals):
         psi = psi_init
         for (name, axes, _, _), v in zip(program, vals):
             psi = _apply(_gate(name, v), psi, axes)
+        return psi
 
-        lam = (H_mat @ psi.reshape(-1)).reshape([2] * n)
+    def energy(x):
+        psi = forward(values(x))
+        return float(np.real(np.vdot(psi, apply_H(psi))))
+
+    def energy_and_grad(x):
+        vals = values(x)
+        psi = forward(vals)
+        lam = apply_H(psi)
         energy = float(np.real(np.vdot(psi, lam)))
 
         grad = np.zeros(len(x))
@@ -308,15 +423,128 @@ def make_energy_and_grad_fn(qc, theta, H, psi0=None):
             lam = _apply(u_dag, lam, axes)
         return energy, grad
 
+    energy_and_grad.energy = energy
     return energy_and_grad
 
 
 # ----------------------------------------------------------------------------
-# Reference energies (TFIM only)
+# Sampled energy: the hardware circuit with measure + reset
 # ----------------------------------------------------------------------------
-# These two references are written for the transverse-field Ising chain
-# H = -J sum Z Z - g sum X. For any other Hamiltonian they would give
-# unrelated numbers, so run_experiment / the sweeps only use them for "tfim".
+def make_sampled_energy_fn(n_orb: int, n_aux: int, n_layers: int, entangler: str,
+                           H_small, shots: int = 8192, seed: int | None = None):
+    """
+    Returns energy(x): <H_small> estimated from `shots` runs of the sequential
+    circuit (1 + n_aux qubits, measure + reset after every block) on
+    qiskit-aer, like on hardware. The Pauli terms are split into qubit-wise
+    commuting groups; each group is one circuit, with every orbital measured
+    in the basis its terms need. A new simulator seed is drawn at every call,
+    so repeated calls give independent shot noise.
+    """
+    from qiskit import transpile
+    from qiskit_aer import AerSimulator
+
+    sim = AerSimulator()
+    rng = np.random.default_rng(seed)
+    theta = ParameterVector("t", n_orb * params_per_block(1 + n_aux, n_layers, entangler))
+
+    groups = []   # (transpiled circuit, [(coeff, support qubits)])
+    for group in H_small.group_commuting(qubit_wise=True):
+        bases = ["Z"] * n_orb
+        terms = []
+        for pauli, coeff in zip(group.paulis, group.coeffs):
+            chars = _pauli_chars(pauli)
+            for i, c in enumerate(chars):
+                if c != "I":
+                    bases[i] = c
+            terms.append((float(np.real(coeff)), [i for i, c in enumerate(chars) if c != "I"]))
+        qc = build_sequential_circuit(n_orb, n_aux, n_layers, theta, entangler, bases)
+        groups.append((transpile(qc, sim), terms))
+
+    def energy(x):
+        bind = dict(zip(theta, x))
+        circuits = [qc.assign_parameters(bind) for qc, _ in groups]
+        result = sim.run(circuits, shots=shots,
+                         seed_simulator=int(rng.integers(2 ** 31))).result()
+        total = 0.0
+        for k, (_, terms) in enumerate(groups):
+            counts = result.get_counts(k)
+            # bits[s, i] = outcome of orbital i in sample s (keys: orbital 0 rightmost)
+            bits = np.array([[int(b) for b in key.replace(" ", "")[::-1]] for key in counts])
+            weights = np.array(list(counts.values())) / shots
+            for coeff, support in terms:
+                parity = bits[:, support].sum(axis=1) % 2 if support else 0
+                total += coeff * float(np.sum(weights * (1 - 2 * parity)))
+        return total
+
+    return energy
+
+
+# ----------------------------------------------------------------------------
+# Optimizers
+# ----------------------------------------------------------------------------
+def optimize(x0, energy, energy_and_grad=None, optimizer: str = "L_BFGS_B",
+             options: dict | None = None) -> dict:
+    """
+    Minimize the energy from x0.
+    energy(x) -> float; energy_and_grad(x) -> (E, gradient), or None when no
+    gradient is available (sampled energies).
+    optimizer: "L_BFGS_B" (scipy, exact gradient; options: maxiter, ftol,
+    gtol, ...) or any class name of qiskit_algorithms.optimizers, built with
+    `options` as keyword arguments (e.g. {"maxiter": 2000} for COBYLA / SPSA).
+    Returns x, the energy of every evaluation ("history"), and what the
+    optimizer reports about convergence.
+    """
+    options = dict(options or {})
+    history = []
+    cache = {}
+
+    def energy_logged(x):
+        e = energy(x)
+        history.append(e)
+        return e
+
+    def value_and_grad(x):                 # evaluates once per distinct x
+        key = np.asarray(x).tobytes()
+        if cache.get("key") != key:
+            e, g = energy_and_grad(x)
+            cache.update(key=key, e=e, g=g)
+            history.append(e)
+        return cache["e"], cache["g"]
+
+    if optimizer == "L_BFGS_B":
+        if energy_and_grad is None:
+            raise ValueError("L_BFGS_B needs the exact gradient: use energy_mode='exact' "
+                             "or a gradient-free optimizer (COBYLA, SPSA, NELDER_MEAD, POWELL)")
+        maxiter = options.pop("maxiter", 2000)
+        res = minimize(value_and_grad, x0, jac=True, method="L-BFGS-B",
+                       options={"maxiter": maxiter, "maxfun": 10 * maxiter, **options})
+        return {"x": res.x, "history": history, "n_iter": int(res.nit),
+                "converged": bool(res.success), "message": str(res.message)}
+
+    from qiskit_algorithms import optimizers as qopt
+    opt = getattr(qopt, optimizer)(**options)
+    uses_gradient = (opt.get_support_level()["gradient"]
+                     != qopt.OptimizerSupportLevel.ignored)
+    if uses_gradient:
+        if energy_and_grad is None:
+            raise ValueError(f"{optimizer} uses gradients, only available with "
+                             "energy_mode='exact'; use a gradient-free optimizer "
+                             "(COBYLA, SPSA, NELDER_MEAD, POWELL)")
+        res = opt.minimize(lambda x: value_and_grad(x)[0], x0,
+                           jac=lambda x: value_and_grad(x)[1])
+    else:
+        res = opt.minimize(energy_logged, x0)
+    return {"x": np.asarray(res.x), "history": history,
+            "n_iter": None if res.nit is None else int(res.nit),
+            "converged": None, "message": f"{optimizer}: {len(history)} evaluations"}
+
+
+# ----------------------------------------------------------------------------
+# Reference energies
+# ----------------------------------------------------------------------------
+# product_state_energy and best_mps are written for the transverse-field
+# Ising chain H = -J sum Z Z - g sum X only; best_mps_energy_for works for any
+# Hamiltonian.
 
 def product_state_energy(n_orb: int, J: float = 1.0, g: float = 1.0,
                          n_starts: int = 20, seed: int = 0) -> float:
@@ -370,6 +598,47 @@ def best_mps_energy(n_orb: int, bond_dim: int, J: float = 1.0, g: float = 1.0,
     return best_mps(n_orb, bond_dim, J=J, g=g, n_starts=n_starts)[0]
 
 
+def pauli_to_mpo(H, cutoff: float = 1e-12):
+    """quimb MPO of a SparsePauliOp (site i = qubit i): sum of product MPOs, compressed."""
+    import quimb.tensor as qtn
+
+    paulis = {"I": np.eye(2), "X": np.array([[0, 1], [1, 0]]),
+              "Y": np.array([[0, -1j], [1j, 0]]), "Z": np.diag([1, -1])}
+    mpo = None
+    for k, (pauli, coeff) in enumerate(zip(H.paulis, H.coeffs)):
+        arrays = [paulis[c].astype(complex) for c in _pauli_chars(pauli)]
+        arrays[0] = arrays[0] * coeff
+        term = qtn.MPO_product_operator(arrays)
+        mpo = term if mpo is None else mpo.add_MPO(term)
+        if (k + 1) % 20 == 0:                  # keep the bond dimension small
+            mpo.compress(cutoff=cutoff)
+    mpo.compress(cutoff=cutoff)
+    return mpo
+
+
+def best_mps_energy_for(H_small, bond_dim: int, n_starts: int = 5) -> float:
+    """
+    Lowest energy of any MPS with bond dimension `bond_dim` for any
+    Hamiltonian on the orbital qubits (DMRG with quimb, best of n_starts
+    random starts). The floor a QCMPS with D = bond_dim can reach.
+    For fermionic models pass H_small with the particle penalty (get_model
+    does that), otherwise DMRG may land in a sector with another number of
+    electrons. Not reliable for bond_dim = 1.
+    """
+    import quimb.tensor as qtn
+
+    H = pauli_to_mpo(H_small)
+    n = H_small.num_qubits
+    bond_dim = min(bond_dim, 2 ** (n // 2))    # larger D adds nothing for n sites
+    best = np.inf
+    for s in range(n_starts):
+        dmrg = qtn.DMRG2(H, bond_dims=[bond_dim], cutoffs=1e-14,
+                         p0=qtn.MPS_rand_state(n, bond_dim, seed=s))
+        dmrg.solve(tol=1e-12, max_sweeps=300, verbosity=0)
+        best = min(best, float(np.real(dmrg.energy)))
+    return best
+
+
 # ----------------------------------------------------------------------------
 # Single experiment
 # ----------------------------------------------------------------------------
@@ -377,86 +646,141 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
                    J: float = 1.0, g: float = 1.0,
                    seed: int = 0, n_seeds: int = 1, maxiter: int = 2000,
                    hamiltonian: str = "tfim",
-                   verbose: bool = True) -> dict:
+                   verbose: bool = True,
+                   model_params: dict | None = None,
+                   optimizer: str = "L_BFGS_B",
+                   optimizer_options: dict | None = None,
+                   energy_mode: str = "exact",
+                   shots: int = 8192,
+                   particle_penalty: float | None = None) -> dict:
     """
     Build the QCMPS ansatz for `n_orb` orbitals/sites, optimize it, and
     compare against the exact ground-state energy.
 
-    hamiltonian: "tfim", "heisenberg_xxz" (any n_orb), "h2" (n_orb = 4) or
-    "h4" (n_orb = 8). J and g are the model parameters, see get_hamiltonians.
+    hamiltonian: one of HAMILTONIANS (see hamiltonians_to_test.py). Molecules
+    fix n_orb; fermi_hubbard needs an even n_orb. model_params override the
+    model's defaults (MODEL_DEFAULTS); if not given, J and g are used as the
+    TFIM coupling/field or the XXZ coupling/anisotropy, as before.
+
+    optimizer: "L_BFGS_B" (scipy + exact gradient, the default) or a
+    qiskit_algorithms optimizer name ("COBYLA", "SPSA", "NELDER_MEAD",
+    "POWELL", "ADAM", "SLSQP", ...). optimizer_options are its keyword
+    arguments; if not given, {"maxiter": maxiter}.
+
+    energy_mode: "exact" (statevector of the fresh-qubit circuit) or
+    "sampled" (the measure + reset circuit on qiskit-aer with `shots` shots,
+    gradient-free optimizers only). Both circuits give the same state, so the
+    final parameters are always also scored with the exact energy, which is
+    what "vqe_energy" and "error" report.
+
+    Fermionic models: the energy optimized is <H + mu (N - N_e)^2> and the
+    reference is the exact ground energy in the sector with N_e electrons
+    (see get_model for particle_penalty = mu).
 
     The optimization is repeated from `n_seeds` random starting points
-    (seeds seed, seed+1, ...) and the lowest energy is kept, since a single
-    start can get stuck in a local minimum (typically the product state).
+    (seeds seed, seed+1, ...) and the lowest exact energy is kept.
 
     Returns a dict with the sizing info, the optimization result of the best
     seed and the error vs. exact diagonalization, so you can loop over this
     and collect results (e.g. into a DataFrame) without touching global state.
     "product_energy" is only computed for the TFIM and is None otherwise.
+    "history" is the energy at every evaluation of the best seed (sampled
+    estimates in "sampled" mode).
     """
-    H_full, H_small = get_hamiltonians(hamiltonian, n_orb, n_aux, J=J, g=g)
+    if model_params is None:
+        model_params = {"tfim": dict(J=J, g=g),
+                        "heisenberg_xxz": dict(J=J, delta=g)}.get(hamiltonian)
+    model = get_model(hamiltonian, n_orb, n_aux, model_params, particle_penalty)
+    H_small, n_el = model["H_small"], model["n_electrons"]
+    use_sector = n_el is not None and model["penalty"] > 0
+    exact = ground_energy(H_small, n_el if use_sector else None)
+
     qc, theta = build_ansatz(n_orb, n_aux, n_layers, entangler)
     n_params = len(theta)
-    exact = float(np.linalg.eigvalsh(H_small.to_matrix())[0])
-
-    energy_and_grad = make_energy_and_grad_fn(qc, theta, H_full)
+    # H acts on the orbital qubits only; the n_aux aux qubits are spectators
+    energy_and_grad = make_energy_and_grad_fn(qc, theta, H_small, n_spectator=n_aux)
+    options = optimizer_options if optimizer_options is not None else {"maxiter": maxiter}
+    if energy_mode not in ("exact", "sampled"):
+        raise ValueError(f"energy_mode must be 'exact' or 'sampled' (got {energy_mode!r})")
 
     runs = []
     for s in range(seed, seed + n_seeds):
-        rng = np.random.default_rng(s)
-        x0 = rng.normal(scale=0.5, size=n_params)
-        history = [energy_and_grad(x0)[0]]   # energy after every iteration
+        x0 = np.random.default_rng(s).normal(scale=0.5, size=n_params)
+        if energy_mode == "exact":
+            out = optimize(x0, energy_and_grad.energy, energy_and_grad, optimizer, options)
+        else:
+            sampled = make_sampled_energy_fn(n_orb, n_aux, n_layers, entangler,
+                                             H_small, shots=shots, seed=s)
+            out = optimize(x0, sampled, None, optimizer, options)
+        e_final = energy_and_grad.energy(out["x"])      # exact score of the result
+        runs.append((s, out, e_final, energy_and_grad.energy(x0)))
 
-        def record(intermediate_result):
-            history.append(float(intermediate_result.fun))
+    best_seed, out, e_final, e_initial = min(runs, key=lambda r: r[2])
 
-        res = minimize(energy_and_grad, x0, jac=True, method="L-BFGS-B",
-                       callback=record,
-                       options={"maxiter": maxiter, "maxfun": 10 * maxiter})
-        runs.append((s, res, history))
-
-    best_seed, res, history = min(runs, key=lambda r: r[1].fun)
+    extra = {}
+    if n_el is not None:                         # physical energy and electron count
+        x = out["x"]
+        H_plain = _build(hamiltonian, n_orb, n_orb, 0, model["params"])
+        N_op = number_operator(n_orb, n_orb)
+        extra["energy_without_penalty"] = make_energy_and_grad_fn(
+            qc, theta, H_plain, n_spectator=n_aux).energy(x)
+        extra["n_electrons_vqe"] = make_energy_and_grad_fn(
+            qc, theta, N_op, n_spectator=n_aux).energy(x)
 
     result = {
         "hamiltonian": hamiltonian,
+        "model_params": model["params"],
         "n_orb": n_orb,
         "n_aux": n_aux,
         "n_layers": n_layers,
         "entangler": entangler,
+        "optimizer": optimizer,
+        "optimizer_options": options,
+        "energy_mode": energy_mode,
+        "shots": shots if energy_mode == "sampled" else None,
         "bond_dim": 2 ** n_aux,
         "n_qubits": qc.num_qubits,
+        "n_qubits_hardware": 1 + n_aux,
         "n_params": n_params,
-        "initial_energy": history[0],
-        "vqe_energy": float(res.fun),
+        "initial_energy": e_initial,
+        "vqe_energy": e_final,
         "exact_energy": exact,
-        "product_energy": (product_state_energy(n_orb, J=J, g=g)
+        "n_electrons": n_el,
+        "particle_penalty": model["penalty"],
+        "product_energy": (product_state_energy(n_orb, **model["params"])
                            if hamiltonian == "tfim" else None),
-        "error": float(res.fun - exact),
-        "converged": bool(res.success),
-        "n_iter": int(res.nit),
-        "message": str(res.message),
+        "error": e_final - exact,
+        "converged": out["converged"],
+        "n_iter": out["n_iter"],
+        "n_evaluations": len(out["history"]),
+        "message": out["message"],
         "seed": best_seed,
-        "seed_errors": [float(r.fun - exact) for _, r, _ in runs],
-        "history": history,
-        "params": res.x,
+        "seed_errors": [e - exact for _, _, e, _ in runs],
+        "history": out["history"],
+        "params": out["x"],
+        **extra,
     }
 
     if verbose:
-        print(f"{hamiltonian}  {entangler}  N_orb={n_orb} N_aux={n_aux} "
-              f"(D={result['bond_dim']}) N_layers={n_layers}  ->  "
-              f"qubits={result['n_qubits']}, params={n_params}")
+        print(f"{hamiltonian}  {entangler}  {optimizer} ({energy_mode})  N_orb={n_orb} "
+              f"N_aux={n_aux} (D={result['bond_dim']}) N_layers={n_layers}  ->  "
+              f"qubits={result['n_qubits']} (hardware {1 + n_aux}), params={n_params}")
         if n_seeds > 1:
             print(f"  errors per seed: "
                   + "  ".join(f"{e:.1e}" for e in result["seed_errors"]))
             print(f"  best seed:      {best_seed}")
-        print(f"  initial energy: {result['initial_energy']:.6f}")
-        print(f"  VQE energy:     {result['vqe_energy']:.6f}")
-        print(f"  exact energy:   {exact:.6f}")
+        print(f"  initial energy: {e_initial:.6f}")
+        print(f"  VQE energy:     {e_final:.6f}")
+        print(f"  exact energy:   {exact:.6f}"
+              + (f"   ({n_el} electrons)" if use_sector else ""))
         if result["product_energy"] is not None:
             print(f"  product state:  {result['product_energy']:.6f}")
+        if n_el is not None:
+            print(f"  <H> = {extra['energy_without_penalty']:.6f},  "
+                  f"<N> = {extra['n_electrons_vqe']:.4f}")
         print(f"  error:          {result['error']:.2e}")
         print(f"  converged:      {result['converged']} after {result['n_iter']} "
-              f"iterations ({result['message']})")
+              f"iterations, {result['n_evaluations']} evaluations ({result['message']})")
 
     return result
 

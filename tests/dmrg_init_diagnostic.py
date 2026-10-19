@@ -27,26 +27,25 @@ Conventions (same as variational_MPS_ansatz_paper.build_ansatz): aux qubits
 r = sum_j a_j 2^j; vectors are in qiskit (little-endian) order.
 """
 
+import os
+import sys
+
 import numpy as np
 from scipy.optimize import minimize
 from qiskit import QuantumCircuit
 from qiskit.circuit import ParameterVector
 
-from variational_MPS_ansatz import (
-    tfim,
-    make_energy_and_grad_fn,
-    best_mps,
-    _style,
-    SERIES,
-    INK,
-    INK_MUTED,
-)
-from variational_MPS_ansatz_paper import (
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from hamiltonians_to_test import tfim
+from qcmps_core import (
     apply_block,
-    params_per_block,
+    best_mps,
     build_ansatz,
+    make_energy_and_grad_fn,
+    params_per_block,
     run_experiment,
 )
+from qcmps_sweeps import INK, INK_MUTED, SERIES, _style
 
 
 # ----------------------------------------------------------------------------
