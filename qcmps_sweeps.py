@@ -95,7 +95,7 @@ N_ORB = 8                        # sites / spin orbitals for the spin chains and
 # n_aux values, D = 2**n_aux (at most 8 values: one colour each). For 8
 # orbitals the best MPS is exact only from D = 16, so LU goes up to there;
 # AU is much more expensive per point (all pairs, both directions).
-AUX_SWEEP = {"LU": [1, 2, 3, 4], "AU": [1, 2, 3]}   # D = 2..16 (LU), 2..8 (AU)
+AUX_SWEEP = {"LU": [1, 2, 3, 4], "AU": [1, 2, 3, 4]}   # D = 2..16 (LU), 2..8 (AU)
 N_LAYERS = 2                     # layers used in the bond-dimension and size sweeps
 LAYER_SWEEP = [1, 2, 3]         # layers for the layer sweep (N_LAYERS is always included)
 
@@ -405,13 +405,7 @@ def _aux_values(cfg, entangler):
 def run_sweep(cfg, hamiltonian, entangler):
     """D x layers grid, size sweep and DMRG references for one model and entangler."""
     n_orb = FIXED_N_ORB.get(hamiltonian, cfg.N_ORB)
-    # D above 2**(n_orb // 2) cannot help (no cut of the chain needs more):
-    # e.g. h2 (4 spin orbitals) stops at D = 4
-    aux_values = [a for a in _aux_values(cfg, entangler) if a <= n_orb // 2]
-    skipped = [2 ** a for a in _aux_values(cfg, entangler) if a > n_orb // 2]
-    if skipped:
-        print(f"({hamiltonian}: {n_orb} orbitals, D = {skipped} skipped, "
-              f"D = {2 ** (n_orb // 2)} is already exact)")
+    aux_values = _aux_values(cfg, entangler)
     layer_values = sorted(set(cfg.LAYER_SWEEP) | {cfg.N_LAYERS})
     cache = {}          # every (n_orb, n_aux, n_layers) is optimized only once
 
