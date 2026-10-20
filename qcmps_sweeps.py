@@ -29,14 +29,13 @@ Outputs
   PLOTS_DIR/vqe_optimizers_<...>.png   final error and convergence per optimizer
   PLOTS_DIR/ansatz_circuit_<entangler>.png (if DRAW_CIRCUIT)
 
-Cost (measured on a laptop, exact mode): one gradient of the largest grid
-point (8 orbitals, D = 8, 3 layers) takes ~20 ms (LU) / ~40 ms (AU). With
-the CONFIG below, one model and one entangler take at most ~10 min (LU) /
-~20 min (AU) if every optimization ran to maxiter; most stop earlier. The
-whole run (8 models x 2 entanglers + optimizer comparisons) is a few hours
-at worst on a laptop, less on a faster machine, and can be split into jobs
-with --hamiltonian / --entangler. Every extra aux qubit roughly doubles the
-cost; "sampled" mode is much slower (one circuit per group of Pauli terms).
+Cost (exact mode): one gradient of the largest grid point (8 orbitals,
+3 layers) takes ~20 ms (LU, D = 8), ~50 ms (LU, D = 16), ~40 ms (AU, D = 8)
+on a laptop, and an optimization can need a few thousand of them. Expect
+several hours for the whole run (8 models x 2 entanglers + optimizer
+comparisons); split it into jobs with --hamiltonian / --entangler. Every
+extra aux qubit roughly doubles the cost; "sampled" mode is much slower
+(one circuit per group of Pauli terms).
 """
 
 import argparse
@@ -71,10 +70,12 @@ N_SEEDS = 3                      # random restarts per run
 # Optimizer of the D / layer / size sweeps, and options of every optimizer.
 # "L_BFGS_B" is scipy with the exact gradient; the rest are qiskit_algorithms.
 # Tight L_BFGS_B tolerances: with the defaults it stops ~100x above the true
-# minimum on these circuits (long flat valleys).
+# minimum on these circuits (long flat valleys). maxiter must be large: the
+# optimization often sits on a plateau for ~1000 iterations before dropping
+# (1000 was too few for 8 orbitals; Hubbard needed ~1800).
 OPTIMIZER = "L_BFGS_B"
 OPTIMIZER_OPTIONS = {
-    "L_BFGS_B":    {"maxiter": 1000, "ftol": 1e-15, "gtol": 1e-10},
+    "L_BFGS_B":    {"maxiter": 5000, "ftol": 1e-15, "gtol": 1e-10},
     "COBYLA":      {"maxiter": 5000},
     "SPSA":        {"maxiter": 1000},
     "NELDER_MEAD": {"maxfev": 5000, "adaptive": True},
@@ -91,7 +92,10 @@ ENERGY_MODE = "exact"
 SHOTS = 8192
 
 N_ORB = 8                        # sites / spin orbitals for the spin chains and Hubbard
-AUX_SWEEP = [1, 2, 3]            # n_aux values, D = 2**n_aux = 2, 4, 8 (at most 8: one colour each)
+# n_aux values, D = 2**n_aux (at most 8 values: one colour each). For 8
+# orbitals the best MPS is exact only from D = 16, so LU goes up to there;
+# AU is much more expensive per point (all pairs, both directions).
+AUX_SWEEP = {"LU": [1, 2, 3, 4], "AU": [1, 2, 3]}   # D = 2..16 (LU), 2..8 (AU)
 N_LAYERS = 2                     # layers used in the bond-dimension and size sweeps
 LAYER_SWEEP = [1, 2, 3]         # layers for the layer sweep (N_LAYERS is always included)
 
@@ -248,6 +252,7 @@ def plot_layer_sweep(results, best_mps_error=None, path="vqe_layers.png"):
 
     fig, ax = plt.subplots(figsize=(9, 5.8), facecolor="#fcfcfb")
     ax.set_facecolor("#fcfcfb")
+    ax.set_yscale("log")        # before any limits are read: a linear axis can go below 0
     handles = []
     for i, (color, D) in enumerate(zip(SERIES, dims)):
         rs = sorted((r for r in results if r["bond_dim"] == D),
@@ -392,9 +397,21 @@ def _best_mps_errors(cfg, hamiltonian, n_orb, exact, aux_values):
     return out
 
 
+def _aux_values(cfg, entangler):
+    """AUX_SWEEP may be one list for all entanglers or {entangler: list}."""
+    return cfg.AUX_SWEEP[entangler] if isinstance(cfg.AUX_SWEEP, dict) else cfg.AUX_SWEEP
+
+
 def run_sweep(cfg, hamiltonian, entangler):
     """D x layers grid, size sweep and DMRG references for one model and entangler."""
     n_orb = FIXED_N_ORB.get(hamiltonian, cfg.N_ORB)
+    # D above 2**(n_orb // 2) cannot help (no cut of the chain needs more):
+    # e.g. h2 (4 spin orbitals) stops at D = 4
+    aux_values = [a for a in _aux_values(cfg, entangler) if a <= n_orb // 2]
+    skipped = [2 ** a for a in _aux_values(cfg, entangler) if a > n_orb // 2]
+    if skipped:
+        print(f"({hamiltonian}: {n_orb} orbitals, D = {skipped} skipped, "
+              f"D = {2 ** (n_orb // 2)} is already exact)")
     layer_values = sorted(set(cfg.LAYER_SWEEP) | {cfg.N_LAYERS})
     cache = {}          # every (n_orb, n_aux, n_layers) is optimized only once
 
@@ -408,7 +425,7 @@ def run_sweep(cfg, hamiltonian, entangler):
     print(f"=== {hamiltonian}, {entangler}, {cfg.OPTIMIZER} ({cfg.ENERGY_MODE}): "
           f"bond dimension x layers (N_orb={n_orb}) ===")
     grid = [run(n_orb, n_aux, n_layers)
-            for n_aux in cfg.AUX_SWEEP for n_layers in layer_values]
+            for n_aux in aux_values for n_layers in layer_values]
 
     size_sweep = []
     if hamiltonian in FIXED_N_ORB:
@@ -424,7 +441,7 @@ def run_sweep(cfg, hamiltonian, entangler):
     if cfg.DMRG_REFERENCE:
         print(f"=== {hamiltonian}: best possible MPS (DMRG) ===")
         best_mps_error = _best_mps_errors(cfg, hamiltonian, n_orb,
-                                          grid[0]["exact_energy"], cfg.AUX_SWEEP)
+                                          grid[0]["exact_energy"], aux_values)
     return {"grid": grid, "size_sweep": size_sweep, "n_layers": cfg.N_LAYERS,
             "best_mps_error": best_mps_error}
 
@@ -532,7 +549,8 @@ def main():
         print(f"{cfg.OPTIMIZER} needs gradients, not available with sampled energies: "
               "the sweeps use COBYLA instead")
         cfg.OPTIMIZER = "COBYLA"
-    if len(cfg.AUX_SWEEP) > len(SERIES) or len(cfg.OPTIMIZER_SWEEP) > len(SERIES):
+    if (max(len(_aux_values(cfg, e)) for e in cfg.ENTANGLERS) > len(SERIES)
+            or len(cfg.OPTIMIZER_SWEEP) > len(SERIES)):
         raise ValueError(f"at most {len(SERIES)} values in AUX_SWEEP and OPTIMIZER_SWEEP "
                          "(one colour each)")
     os.makedirs(cfg.PLOTS_DIR, exist_ok=True)

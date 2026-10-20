@@ -195,9 +195,9 @@ def draw_circuit(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
 # n_orb (Hubbard: even); molecules fix n_orb to their number of spin orbitals.
 MODEL_DEFAULTS = {
     "tfim":              dict(J=1.0, g=1.0),
-    "mixed_field_ising": dict(J=1.0, g=1.05, h=0.5),
+    "mixed_field_ising": dict(J=1.0, g=1.0, h=0.1),     # weak h: stays close to the critical TFIM
     "heisenberg_xxz":    dict(J=1.0, delta=1.0),
-    "j1j2_heisenberg":   dict(J1=1.0, J2=0.5),
+    "j1j2_heisenberg":   dict(J1=1.0, J2=0.3),          # J2 = 0.5 is the exactly solvable dimer point
     "fermi_hubbard":     dict(t=1.0, U=4.0),
     **{name: dict() for name in MOLECULES},
 }

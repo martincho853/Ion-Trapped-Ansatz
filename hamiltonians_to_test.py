@@ -47,7 +47,7 @@ def tfim(n_orb: int, num_qubits: int, offset: int = 0, J: float = 1.0, g: float 
 
 
 def mixed_field_ising(n_orb: int, num_qubits: int, offset: int = 0,
-                      J: float = 1.0, g: float = 1.05, h: float = 0.5):
+                      J: float = 1.0, g: float = 1.0, h: float = 0.1):
     """TFIM plus a longitudinal field h: H = -J sum ZZ - g sum X - h sum Z."""
     terms = [("ZZ", [offset + i, offset + i + 1], -J) for i in range(n_orb - 1)]
     terms += [("X", [offset + i], -g) for i in range(n_orb)]
@@ -64,8 +64,12 @@ def heisenberg_xxz(n_orb, num_qubits, offset=0, J=1.0, delta=1.0):
 
 
 def j1j2_heisenberg(n_orb: int, num_qubits: int, offset: int = 0,
-                    J1: float = 1.0, J2: float = 0.5):
-    """Heisenberg chain with nearest (J1) and next-nearest (J2) couplings."""
+                    J1: float = 1.0, J2: float = 0.3):
+    """
+    Heisenberg chain with nearest (J1) and next-nearest (J2) couplings.
+    Avoid J2 / J1 = 0.5 (Majumdar-Ghosh point): the ground state is then an
+    exact product of singlets, which an MPS with D = 2 represents exactly.
+    """
     terms = []
     for dist, J in ((1, J1), (2, J2)):
         for i in range(n_orb - dist):
