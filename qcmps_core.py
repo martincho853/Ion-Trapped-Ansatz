@@ -619,23 +619,44 @@ def pauli_to_mpo(H, cutoff: float = 1e-12):
 def best_mps_energy_for(H_small, bond_dim: int, n_starts: int = 5) -> float:
     """
     Lowest energy of any MPS with bond dimension `bond_dim` for any
-    Hamiltonian on the orbital qubits (DMRG with quimb, best of n_starts
-    random starts). The floor a QCMPS with D = bond_dim can reach.
+    Hamiltonian on the orbital qubits (DMRG with quimb). The floor a QCMPS
+    with D = bond_dim can reach.
     For fermionic models pass H_small with the particle penalty (get_model
     does that), otherwise DMRG may land in a sector with another number of
     electrons. Not reliable for bond_dim = 1.
+
+    Two-site DMRG alone stops above the optimum for small D, so every start
+    is polished with one-site DMRG (variational at fixed D). Two kinds of
+    start, best of all: n_starts random MPS with bond_dim, and n_starts runs
+    converged at a larger bond dimension, then compressed to bond_dim.
     """
     import quimb.tensor as qtn
 
     H = pauli_to_mpo(H_small)
     n = H_small.num_qubits
-    bond_dim = min(bond_dim, 2 ** (n // 2))    # larger D adds nothing for n sites
+    d_max = 2 ** (n // 2)
+    bond_dim = min(bond_dim, d_max)            # larger D adds nothing for n sites
+
+    def polish(state):
+        dmrg = qtn.DMRG1(H, bond_dims=[bond_dim], p0=state)
+        dmrg.solve(tol=1e-13, max_sweeps=300, verbosity=0)
+        return float(np.real(dmrg.energy))
+
     best = np.inf
     for s in range(n_starts):
         dmrg = qtn.DMRG2(H, bond_dims=[bond_dim], cutoffs=1e-14,
                          p0=qtn.MPS_rand_state(n, bond_dim, seed=s))
         dmrg.solve(tol=1e-12, max_sweeps=300, verbosity=0)
-        best = min(best, float(np.real(dmrg.energy)))
+        best = min(best, float(np.real(dmrg.energy)), polish(dmrg.state))
+
+        if bond_dim < d_max:                   # from a larger D, compressed down
+            big = min(2 * bond_dim, d_max)
+            dmrg = qtn.DMRG2(H, bond_dims=[big], cutoffs=1e-14,
+                             p0=qtn.MPS_rand_state(n, big, seed=1000 + s))
+            dmrg.solve(tol=1e-12, max_sweeps=300, verbosity=0)
+            state = dmrg.state.copy()
+            state.compress(max_bond=bond_dim)
+            best = min(best, polish(state))
     return best
 
 

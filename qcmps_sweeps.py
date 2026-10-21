@@ -18,6 +18,9 @@ Usage
                                               one job of the full run (e.g. one per
                                               node / SLURM array task)
   python qcmps_sweeps.py --replot             redraw every figure from the saved results
+  python qcmps_sweeps.py --refresh-dmrg       recompute only the DMRG reference lines in the
+                                              saved results (no VQE), then redraw
+  (--results-dir / --plots-dir choose other folders, e.g. "results ucloud")
   python qcmps_sweeps.py --help               all options
 
 Outputs
@@ -496,6 +499,38 @@ def replot(cfg):
             plot_comparison(cfg, load(path), tag[len("optimizers_"):])
 
 
+def refresh_dmrg(cfg):
+    """
+    Recompute the DMRG reference ("best possible MPS") stored in every JSON of
+    RESULTS_DIR, without redoing any VQE, and save the files back. The
+    references depend only on (model, size, model parameters, D), so each is
+    computed once and shared by LU / AU and by the sweep / optimizer files.
+    """
+    cache = {}
+
+    def best_error(r, D):
+        key = (r["hamiltonian"], r["n_orb"], json.dumps(r["model_params"], sort_keys=True), D)
+        if key not in cache:
+            H = get_model(r["hamiltonian"], r["n_orb"], 0, r["model_params"])["H_small"]
+            cache[key] = best_mps_energy_for(H, D) - r["exact_energy"]
+            print(f"  {r['hamiltonian']} N_orb={r['n_orb']} D={D}: best possible MPS error "
+                  f"{cache[key]:.3e}")
+        return cache[key]
+
+    for name in sorted(os.listdir(cfg.RESULTS_DIR)):
+        path = os.path.join(cfg.RESULTS_DIR, name)
+        data = load(path)
+        if name.startswith("sweep_") and data["best_mps_error"]:
+            r = data["grid"][0]
+            data["best_mps_error"] = {D: best_error(r, D) for D in data["best_mps_error"]}
+        elif name.startswith("optimizers_") and data["best_mps_error"] is not None:
+            r = data["results"][0]
+            data["best_mps_error"] = best_error(r, r["bond_dim"])
+        else:
+            continue
+        save(data, path)
+
+
 # ----------------------------------------------------------------------------
 # Main
 # ----------------------------------------------------------------------------
@@ -523,6 +558,11 @@ def main():
                         help="only the D / layer / size sweeps")
     parser.add_argument("--replot", action="store_true",
                         help="redraw the figures from RESULTS_DIR, no computation")
+    parser.add_argument("--refresh-dmrg", action="store_true",
+                        help="recompute the DMRG reference lines in the saved results "
+                             "(no VQE) and redraw the figures")
+    parser.add_argument("--results-dir", help="folder of the JSON results (default: RESULTS_DIR)")
+    parser.add_argument("--plots-dir", help="folder of the figures (default: PLOTS_DIR)")
     parser.add_argument("--smoke", action="store_true",
                         help="tiny run of every code path, to check the setup")
     args = parser.parse_args()
@@ -532,10 +572,15 @@ def main():
         vars(cfg).update(SMOKE)
     for key, value in (("HAMILTONIANS_TO_RUN", args.hamiltonian),
                        ("ENTANGLERS", args.entangler), ("OPTIMIZER", args.optimizer),
-                       ("ENERGY_MODE", args.energy_mode), ("SHOTS", args.shots)):
+                       ("ENERGY_MODE", args.energy_mode), ("SHOTS", args.shots),
+                       ("RESULTS_DIR", args.results_dir), ("PLOTS_DIR", args.plots_dir)):
         if value is not None:
             setattr(cfg, key, value)
 
+    if args.refresh_dmrg:
+        refresh_dmrg(cfg)
+        replot(cfg)
+        return
     if args.replot:
         replot(cfg)
         return
