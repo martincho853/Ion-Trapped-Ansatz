@@ -14,7 +14,8 @@ Spin chains (any number of sites n, open boundaries, Pauli matrices):
                       next-nearest-neighbour, frustrated for J2 > 0
 Fermionic models (Jordan-Wigner, one qubit per spin orbital):
   fermi_hubbard       1D Hubbard chain, n/2 sites, half filling
-  molecules           h2, h2_stretched, h4 (PySCF, STO-3G)
+  molecules           h2, h2_stretched, h4, h6 (STO-3G); h2_631g, h2o_631g
+                      (6-31G, the systems of MQS's qpubench TN-VQE campaign)
 
 Spin-orbital order of the fermionic models: interleaved by default
 (alpha_0, beta_0, alpha_1, beta_1, ...), so both spin orbitals of a spatial
@@ -165,34 +166,54 @@ def _chain(n_atoms: int, d: float) -> str:
     return "; ".join(f"H 0 0 {i * d}" for i in range(n_atoms))
 
 
-MOLECULES = {                        # name: (geometry in angstrom, spin orbitals, electrons)
-    "h2":           ("H 0 0 0; H 0 0 0.735", 4, 2),
-    "h2_stretched": ("H 0 0 0; H 0 0 2.0", 4, 2),       # strongly correlated
-    "h4":           (_chain(4, 2.0), 8, 4),
+_WATER = "O 0 0 0; H 0 0.75695 0.58588; H 0 -0.75695 0.58588"
+
+MOLECULES = {   # name: (geometry [angstrom], spin orbitals, electrons, basis, active space)
+    # spin orbitals / electrons are those of the active space when there is one;
+    # active space = (active electrons, active spatial orbitals), None = all orbitals
+    "h2":           ("H 0 0 0; H 0 0 0.735", 4, 2, "sto3g", None),
+    "h2_stretched": ("H 0 0 0; H 0 0 2.0", 4, 2, "sto3g", None),   # strongly correlated
+    "h4":           (_chain(4, 2.0), 8, 4, "sto3g", None),
+    "h6":           (_chain(6, 2.0), 12, 6, "sto3g", None),
+    # the systems of MQS's qpubench campaign (data/benchmarks/ibm_tn-vqe_qesem),
+    # same geometry, basis and active space, Jordan-Wigner -> 8 qubits each
+    "h2_631g":      ("H 0 0 0; H 0 0 0.74144", 8, 2, "6-31g", None),
+    "h2o_631g":     (_WATER, 8, 4, "6-31g", (4, 4)),                 # valence CAS(4e, 4o)
 }
 
 
 @lru_cache(maxsize=None)
-def _molecular_data(atom: str, basis: str = "sto3g"):
-    """(electronic FermionicOp, spin orbitals, electrons, nuclear repulsion); cached."""
+def _molecular_data(atom: str, basis: str = "sto3g", active=None):
+    """
+    (electronic FermionicOp, spin orbitals, electrons, constant energy); cached.
+    active = (electrons, spatial orbitals) keeps only that active space
+    (qiskit-nature ActiveSpaceTransformer, orbitals around the Fermi level);
+    the constant then includes the energy of the frozen core.
+    """
     problem = PySCFDriver(atom=atom, basis=basis).run()
+    if active is not None:
+        from qiskit_nature.second_q.transformers import ActiveSpaceTransformer
+        problem = ActiveSpaceTransformer(num_electrons=active[0],
+                                         num_spatial_orbitals=active[1]).transform(problem)
+    constant = float(sum(np.real(v) for v in problem.hamiltonian.constants.values()))
     return (problem.hamiltonian.second_q_op(), problem.num_spin_orbitals,
-            int(sum(problem.num_particles)), float(problem.nuclear_repulsion_energy))
+            int(sum(problem.num_particles)), constant)
 
 
 def molecule_from_atom(atom: str, num_qubits: int | None = None, offset: int = 0,
-                       interleave: bool = True):
-    """Qubit Hamiltonian (Jordan-Wigner, + nuclear repulsion) of any PySCF geometry."""
-    fop, n_so, _, e_nuc = _molecular_data(atom)
+                       interleave: bool = True, basis: str = "sto3g", active=None):
+    """Qubit Hamiltonian (Jordan-Wigner, + constant energies) of any PySCF geometry."""
+    fop, n_so, _, constant = _molecular_data(atom, basis, active)
     if interleave:
         fop = _interleave(fop, n_so)
-    return _jordan_wigner(fop, num_qubits or n_so, offset, constant=e_nuc)
+    return _jordan_wigner(fop, num_qubits or n_so, offset, constant=constant)
 
 
 def molecule_hamiltonian(name: str, num_qubits: int | None = None, offset: int = 0,
                          interleave: bool = True):
     """Qubit Hamiltonian of one of the MOLECULES."""
-    return molecule_from_atom(MOLECULES[name][0], num_qubits, offset, interleave)
+    atom, _, _, basis, active = MOLECULES[name]
+    return molecule_from_atom(atom, num_qubits, offset, interleave, basis, active)
 
 
 def h2_hamiltonian(bond_length: float = 0.735, num_qubits: int = 4, offset: int = 0,

@@ -202,7 +202,7 @@ MODEL_DEFAULTS = {
     **{name: dict() for name in MOLECULES},
 }
 HAMILTONIANS = tuple(MODEL_DEFAULTS)
-FIXED_N_ORB = {name: n_so for name, (_, n_so, _) in MOLECULES.items()}
+FIXED_N_ORB = {name: spec[1] for name, spec in MOLECULES.items()}
 FERMIONIC = ("fermi_hubbard", *MOLECULES)
 
 
@@ -646,32 +646,38 @@ def best_mps_for(H_small, bond_dim: int, n_starts: int = 5):
 
     best = (np.inf, None)
 
+    def run(cls, state, D, tol):
+        """One DMRG run; the local eigenproblems are solved densely (at most
+        4 D^2 = 1024 for D = 16), much more robust than the default iterative
+        solver, which fails to converge on some molecular Hamiltonians."""
+        kwargs = {"cutoffs": 1e-14} if cls is qtn.DMRG2 else {}
+        dmrg = cls(H, bond_dims=[D], p0=state, **kwargs)
+        dmrg.opts["local_eig_ham_dense"] = True
+        dmrg.solve(tol=tol, max_sweeps=300, verbosity=0)
+        return dmrg
+
     def keep(dmrg):
         nonlocal best
         e = float(np.real(dmrg.energy))
         if e < best[0]:
             best = (e, dmrg.state.copy())
 
-    def polish(state):
-        dmrg = qtn.DMRG1(H, bond_dims=[bond_dim], p0=state)
-        dmrg.solve(tol=1e-13, max_sweeps=300, verbosity=0)
-        keep(dmrg)
-
     for s in range(n_starts):
-        dmrg = qtn.DMRG2(H, bond_dims=[bond_dim], cutoffs=1e-14,
-                         p0=qtn.MPS_rand_state(n, bond_dim, seed=s))
-        dmrg.solve(tol=1e-12, max_sweeps=300, verbosity=0)
-        keep(dmrg)
-        polish(dmrg.state)
+        try:
+            dmrg = run(qtn.DMRG2, qtn.MPS_rand_state(n, bond_dim, seed=s), bond_dim, 1e-12)
+            keep(dmrg)
+            keep(run(qtn.DMRG1, dmrg.state, bond_dim, 1e-13))      # one-site polish
 
-        if bond_dim < d_max:                   # from a larger D, compressed down
-            big = min(2 * bond_dim, d_max)
-            dmrg = qtn.DMRG2(H, bond_dims=[big], cutoffs=1e-14,
-                             p0=qtn.MPS_rand_state(n, big, seed=1000 + s))
-            dmrg.solve(tol=1e-12, max_sweeps=300, verbosity=0)
-            state = dmrg.state.copy()
-            state.compress(max_bond=bond_dim)
-            polish(state)
+            if bond_dim < d_max:               # from a larger D, compressed down
+                big = min(2 * bond_dim, d_max)
+                dmrg = run(qtn.DMRG2, qtn.MPS_rand_state(n, big, seed=1000 + s), big, 1e-12)
+                state = dmrg.state.copy()
+                state.compress(max_bond=bond_dim)
+                keep(run(qtn.DMRG1, state, bond_dim, 1e-13))
+        except Exception as err:               # a failed start is skipped, not fatal
+            print(f"  (DMRG start {s} for D={bond_dim} failed: {type(err).__name__})")
+    if best[1] is None:
+        raise RuntimeError(f"every DMRG start failed for D={bond_dim}")
     _BEST_MPS_CACHE[key] = best
     return best
 

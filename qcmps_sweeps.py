@@ -68,11 +68,12 @@ from qcmps_init import grow_params
 # ----------------------------------------------------------------------------
 # CONFIG
 # ----------------------------------------------------------------------------
-HAMILTONIANS_TO_RUN = ["tfim", "mixed_field_ising", "heisenberg_xxz", "j1j2_heisenberg",
-                       "fermi_hubbard", "h2", "h2_stretched", "h4"]
+HAMILTONIANS_TO_RUN = ["h2_631g", "h2o_631g", "h6"]   # larger molecules; earlier runs:
+# "tfim", "mixed_field_ising", "heisenberg_xxz", "j1j2_heisenberg", "fermi_hubbard",
+# "h2", "h2_stretched", "h4"
 MODEL_PARAMS = {}                # e.g. {"fermi_hubbard": {"U": 8.0}}; defaults in qcmps_core.MODEL_DEFAULTS
 ENTANGLERS = ["LU", "AU"]        # LU: nearest neighbours (superconducting), AU: all pairs
-N_SEEDS = 3                      # random restarts per run
+N_SEEDS = 1                      # restarts per run (1 is enough with INIT = "dmrg")
 
 # Optimizer of the D / layer / size sweeps, and options of every optimizer.
 # "L_BFGS_B" is scipy with the exact gradient; the rest are qiskit_algorithms.
@@ -106,13 +107,15 @@ SHOTS = 8192
 #             less, the new layer as the identity (1 layer: random angles)
 # Results of other inits get "_init-<init>" in their file names, so they do
 # not overwrite the random ones.
-INIT = "random"
+INIT = "dmrg"
 
 N_ORB = 8                        # sites / spin orbitals for the spin chains and Hubbard
 # n_aux values, D = 2**n_aux (at most 8 values: one colour each). For 8
 # orbitals the best MPS is exact only from D = 16, so LU goes up to there;
 # AU is much more expensive per point (all pairs, both directions).
 AUX_SWEEP = {"LU": [1, 2, 3, 4], "AU": [1, 2, 3, 4]}   # D = 2..16 for both
+# per-model override of AUX_SWEEP: h6 (12 orbitals) with D = 16 would take hours per point
+AUX_SWEEP_BY_MODEL = {"h6": [1, 2, 3]}
 N_LAYERS = 2                     # layers used in the bond-dimension and size sweeps
 LAYER_SWEEP = [1, 2, 3]         # layers for the layer sweep (N_LAYERS is always included)
 
@@ -145,6 +148,22 @@ INK, INK_MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100",       # categorical slots 1-8,
           "#e87ba4", "#008300", "#4a3aa7", "#e34948"]       # always in this order
 FLOOR = 1e-12        # errors that are numerically ~0 (or < 0) are drawn at this value
+
+
+CHEM_ACC = 1.6e-3    # chemical accuracy, in hartree: drawn for the molecules only
+
+
+def _chem_acc(ax, r):
+    """Dash-dot line at chemical accuracy if r is a molecule. True if drawn."""
+    if r["hamiltonian"] not in FIXED_N_ORB:
+        return False
+    ax.axhline(CHEM_ACC, color=INK, linewidth=1, linestyle="-.", zorder=0)
+    return True
+
+
+def _chem_acc_handle():
+    return Line2D([], [], color=INK, linewidth=1, linestyle="-.",
+                  label="chemical accuracy (1.6 mHa)")
 
 
 def _style(ax, xlabel, ylabel, title, logy=True):
@@ -225,13 +244,16 @@ def plot_results(bond_sweep, size_sweep, path="vqe_results.png"):
 
     fig.suptitle(f"QCMPS-VQE: {_label(r0)}", fontsize=13, fontweight="bold",
                  color=INK, y=0.995)
-    fig.legend(handles=[
+    handles = [
         Line2D([], [], color=SERIES[0], linewidth=2, marker="o", markersize=7,
                label="best seed"),
         Line2D([], [], color="none", marker="o", markersize=6,
                markeredgecolor=INK_MUTED, label="each seed"),
-    ], loc="upper center", ncol=2, frameon=False, labelcolor=INK,
-        bbox_to_anchor=(0.5, 0.94))            # sits under the title
+    ]
+    if any([_chem_acc(ax, r0) for ax in axes]):
+        handles.append(_chem_acc_handle())
+    fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False,
+               labelcolor=INK, bbox_to_anchor=(0.5, 0.94))   # sits under the title
     fig.tight_layout(rect=(0, 0, 1, 0.86))     # leaves room for title + legend
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -294,6 +316,7 @@ def plot_layer_sweep(results, best_mps_error=None, path="vqe_layers.png"):
         handles.append(Line2D([], [], color=color, linewidth=2, marker="o",
                               markersize=7, label=label))
 
+    chem = _chem_acc(ax, results[0])
     lo, hi = ax.get_ylim()      # make room for the stacked end labels
     ax.set_ylim(min(lo, min(label_y.values()) / 1.3),
                 max(hi, max(label_y.values()) * 1.3))
@@ -303,6 +326,8 @@ def plot_layer_sweep(results, best_mps_error=None, path="vqe_layers.png"):
     if any(e > FLOOR for e in best_mps_error.values()):
         handles.append(Line2D([], [], color=INK_MUTED, linewidth=1.5, linestyle="--",
                               label="best possible MPS with that D (DMRG)"))
+    if chem:
+        handles.append(_chem_acc_handle())
     ax.set_xticks(layers)
     ax.set_xlim(layers[0] - 0.5, layers[-1] + 0.9)
     _style(ax, "number of layers N_layers", "energy error (VQE − exact)",
@@ -356,6 +381,8 @@ def plot_optimizer_comparison(results, best_mps_error=None, path="vqe_optimizers
     if best_mps_error is not None and best_mps_error > FLOOR:
         handles.append(Line2D([], [], color=INK_MUTED, linewidth=1.5, linestyle="--",
                               label="best possible MPS with that D (DMRG)"))
+    if any([_chem_acc(ax, results[0]) for ax in (ax_e, ax_c)]):
+        handles.append(_chem_acc_handle())
     ax_c.legend(handles=handles, frameon=False, labelcolor=INK, fontsize=9)
     fig.suptitle(f"Optimizers: {r0['hamiltonian']}, {r0['entangler']}, N_orb = {r0['n_orb']}, "
                  f"D = {r0['bond_dim']}, N_layers = {r0['n_layers']} ({r0['energy_mode']}"
@@ -445,15 +472,21 @@ def _best_mps_errors(cfg, hamiltonian, n_orb, exact, aux_values):
     return out
 
 
-def _aux_values(cfg, entangler):
-    """AUX_SWEEP may be one list for all entanglers or {entangler: list}."""
+def _aux_values(cfg, entangler, hamiltonian=None):
+    """
+    AUX_SWEEP may be one list for all entanglers or {entangler: list};
+    AUX_SWEEP_BY_MODEL[hamiltonian], if present, replaces it for that model.
+    """
+    by_model = getattr(cfg, "AUX_SWEEP_BY_MODEL", {})
+    if hamiltonian in by_model:
+        return by_model[hamiltonian]
     return cfg.AUX_SWEEP[entangler] if isinstance(cfg.AUX_SWEEP, dict) else cfg.AUX_SWEEP
 
 
 def run_sweep(cfg, hamiltonian, entangler):
     """D x layers grid, size sweep and DMRG references for one model and entangler."""
     n_orb = FIXED_N_ORB.get(hamiltonian, cfg.N_ORB)
-    aux_values = _aux_values(cfg, entangler)
+    aux_values = _aux_values(cfg, entangler, hamiltonian)
     layer_values = sorted(set(cfg.LAYER_SWEEP) | {cfg.N_LAYERS})
     cache = {}
 
