@@ -1,0 +1,871 @@
+nohup: ignoring input
+--- AU hardware circuit (N_orb=2, N_aux=3, N_layers=2) ---
+        ┌───────────────────┐                                                                               »
+  q_0: ─┤ U(t[0],t[1],t[2]) ├─────────────■─────────────────────────■─────────────────────────■─────────────»
+        ├───────────────────┤ ┌───────────┴────────────┐            │                         │             »
+  q_1: ─┤ U(t[3],t[4],t[5]) ├─┤ U(t[12],t[13],t[14],0) ├────────────┼─────────────────────────┼─────────────»
+        ├───────────────────┤ └────────────────────────┘┌───────────┴────────────┐            │             »
+  q_2: ─┤ U(t[6],t[7],t[8]) ├───────────────────────────┤ U(t[15],t[16],t[17],0) ├────────────┼─────────────»
+       ┌┴───────────────────┴┐                          └────────────────────────┘┌───────────┴────────────┐»
+  q_3: ┤ U(t[9],t[10],t[11]) ├────────────────────────────────────────────────────┤ U(t[18],t[19],t[20],0) ├»
+       └─────────────────────┘                                                    └────────────────────────┘»
+orb: 2/═════════════════════════════════════════════════════════════════════════════════════════════════════»
+                                                                                                            »
+«       ┌────────────────────────┐                                                    ┌────────────────────────┐»
+«  q_0: ┤ U(t[21],t[22],t[23],0) ├────────────────────────────────────────────────────┤ U(t[30],t[31],t[32],0) ├»
+«       └───────────┬────────────┘                                                    └───────────┬────────────┘»
+«  q_1: ────────────■─────────────────────────■─────────────────────────■─────────────────────────┼─────────────»
+«                                 ┌───────────┴────────────┐            │                         │             »
+«  q_2: ──────────────────────────┤ U(t[24],t[25],t[26],0) ├────────────┼─────────────────────────■─────────────»
+«                                 └────────────────────────┘┌───────────┴────────────┐                          »
+«  q_3: ────────────────────────────────────────────────────┤ U(t[27],t[28],t[29],0) ├──────────────────────────»
+«                                                           └────────────────────────┘                          »
+«orb: 2/════════════════════════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                                               »
+«                                                           ┌────────────────────────┐ ┌──────────────────────┐ »
+«  q_0: ────────────────────────────────────────────────────┤ U(t[39],t[40],t[41],0) ├─┤ U(t[48],t[49],t[50]) ├─»
+«       ┌────────────────────────┐                          └───────────┬────────────┘┌┴──────────────────────┴┐»
+«  q_1: ┤ U(t[33],t[34],t[35],0) ├──────────────────────────────────────┼─────────────┤ U(t[42],t[43],t[44],0) ├»
+«       └───────────┬────────────┘                                      │             └───────────┬────────────┘»
+«  q_2: ────────────■─────────────────────────■─────────────────────────┼─────────────────────────┼─────────────»
+«                                 ┌───────────┴────────────┐            │                         │             »
+«  q_3: ──────────────────────────┤ U(t[36],t[37],t[38],0) ├────────────■─────────────────────────■─────────────»
+«                                 └────────────────────────┘                                                    »
+«orb: 2/════════════════════════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                                               »
+«                                                                                                               »
+«  q_0: ──────────────────────────────────────■─────────────────────────■─────────────────────────■─────────────»
+«        ┌──────────────────────┐ ┌───────────┴────────────┐            │                         │             »
+«  q_1: ─┤ U(t[51],t[52],t[53]) ├─┤ U(t[60],t[61],t[62],0) ├────────────┼─────────────────────────┼─────────────»
+«       ┌┴──────────────────────┴┐└┬──────────────────────┬┘┌───────────┴────────────┐            │             »
+«  q_2: ┤ U(t[45],t[46],t[47],0) ├─┤ U(t[54],t[55],t[56]) ├─┤ U(t[63],t[64],t[65],0) ├────────────┼─────────────»
+«       └───────────┬────────────┘ ├──────────────────────┤ └────────────────────────┘┌───────────┴────────────┐»
+«  q_3: ────────────■──────────────┤ U(t[57],t[58],t[59]) ├───────────────────────────┤ U(t[66],t[67],t[68],0) ├»
+«                                  └──────────────────────┘                           └────────────────────────┘»
+«orb: 2/════════════════════════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                                               »
+«       ┌────────────────────────┐                                                    ┌────────────────────────┐»
+«  q_0: ┤ U(t[69],t[70],t[71],0) ├────────────────────────────────────────────────────┤ U(t[78],t[79],t[80],0) ├»
+«       └───────────┬────────────┘                                                    └───────────┬────────────┘»
+«  q_1: ────────────■─────────────────────────■─────────────────────────■─────────────────────────┼─────────────»
+«                                 ┌───────────┴────────────┐            │                         │             »
+«  q_2: ──────────────────────────┤ U(t[72],t[73],t[74],0) ├────────────┼─────────────────────────■─────────────»
+«                                 └────────────────────────┘┌───────────┴────────────┐                          »
+«  q_3: ────────────────────────────────────────────────────┤ U(t[75],t[76],t[77],0) ├──────────────────────────»
+«                                                           └────────────────────────┘                          »
+«orb: 2/════════════════════════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                                               »
+«                                                           ┌────────────────────────┐ ┌──────────────────────┐ »
+«  q_0: ────────────────────────────────────────────────────┤ U(t[87],t[88],t[89],0) ├─┤ U(t[96],t[97],t[98]) ├─»
+«       ┌────────────────────────┐                          └───────────┬────────────┘┌┴──────────────────────┴┐»
+«  q_1: ┤ U(t[81],t[82],t[83],0) ├──────────────────────────────────────┼─────────────┤ U(t[90],t[91],t[92],0) ├»
+«       └───────────┬────────────┘                                      │             └───────────┬────────────┘»
+«  q_2: ────────────■─────────────────────────■─────────────────────────┼─────────────────────────┼─────────────»
+«                                 ┌───────────┴────────────┐            │                         │             »
+«  q_3: ──────────────────────────┤ U(t[84],t[85],t[86],0) ├────────────■─────────────────────────■─────────────»
+«                                 └────────────────────────┘                                                    »
+«orb: 2/════════════════════════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                                               »
+«                                 ┌─┐                           ┌─────────────────────────┐»
+«  q_0: ──────────────────────────┤M├────────────|0>────────────┤ U(t[108],t[109],t[110]) ├»
+«       ┌────────────────────────┐└╥┘┌─────────────────────────┐└─────────────────────────┘»
+«  q_1: ┤ U(t[99],t[100],t[101]) ├─╫─┤ U(t[111],t[112],t[113]) ├───────────────────────────»
+«       ├────────────────────────┤ ║ ├─────────────────────────┤┌─────────────────────────┐»
+«  q_2: ┤ U(t[93],t[94],t[95],0) ├─╫─┤ U(t[102],t[103],t[104]) ├┤ U(t[114],t[115],t[116]) ├»
+«       └───────────┬────────────┘ ║ ├─────────────────────────┤├─────────────────────────┤»
+«  q_3: ────────────■──────────────╫─┤ U(t[105],t[106],t[107]) ├┤ U(t[117],t[118],t[119]) ├»
+«                                  ║ └─────────────────────────┘└─────────────────────────┘»
+«orb: 2/═══════════════════════════╩═══════════════════════════════════════════════════════»
+«                                  0                                                       »
+«                                                                                              »
+«  q_0: ──────────────■────────────────────────────■────────────────────────────■──────────────»
+«       ┌─────────────┴─────────────┐              │                            │              »
+«  q_1: ┤ U(t[120],t[121],t[122],0) ├──────────────┼────────────────────────────┼──────────────»
+«       └───────────────────────────┘┌─────────────┴─────────────┐              │              »
+«  q_2: ─────────────────────────────┤ U(t[123],t[124],t[125],0) ├──────────────┼──────────────»
+«                                    └───────────────────────────┘┌─────────────┴─────────────┐»
+«  q_3: ──────────────────────────────────────────────────────────┤ U(t[126],t[127],t[128],0) ├»
+«                                                                 └───────────────────────────┘»
+«orb: 2/═══════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                              »
+«       ┌───────────────────────────┐                                                          »
+«  q_0: ┤ U(t[129],t[130],t[131],0) ├──────────────────────────────────────────────────────────»
+«       └─────────────┬─────────────┘                                                          »
+«  q_1: ──────────────■────────────────────────────■────────────────────────────■──────────────»
+«                                    ┌─────────────┴─────────────┐              │              »
+«  q_2: ─────────────────────────────┤ U(t[132],t[133],t[134],0) ├──────────────┼──────────────»
+«                                    └───────────────────────────┘┌─────────────┴─────────────┐»
+«  q_3: ──────────────────────────────────────────────────────────┤ U(t[135],t[136],t[137],0) ├»
+«                                                                 └───────────────────────────┘»
+«orb: 2/═══════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                              »
+«       ┌───────────────────────────┐                                                          »
+«  q_0: ┤ U(t[138],t[139],t[140],0) ├──────────────────────────────────────────────────────────»
+«       └─────────────┬─────────────┘┌───────────────────────────┐                             »
+«  q_1: ──────────────┼──────────────┤ U(t[141],t[142],t[143],0) ├─────────────────────────────»
+«                     │              └─────────────┬─────────────┘                             »
+«  q_2: ──────────────■────────────────────────────■────────────────────────────■──────────────»
+«                                                                 ┌─────────────┴─────────────┐»
+«  q_3: ──────────────────────────────────────────────────────────┤ U(t[144],t[145],t[146],0) ├»
+«                                                                 └───────────────────────────┘»
+«orb: 2/═══════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                              »
+«       ┌───────────────────────────┐ ┌─────────────────────────┐                              »
+«  q_0: ┤ U(t[147],t[148],t[149],0) ├─┤ U(t[156],t[157],t[158]) ├──────────────────────────────»
+«       └─────────────┬─────────────┘┌┴─────────────────────────┴┐ ┌─────────────────────────┐ »
+«  q_1: ──────────────┼──────────────┤ U(t[150],t[151],t[152],0) ├─┤ U(t[159],t[160],t[161]) ├─»
+«                     │              └─────────────┬─────────────┘┌┴─────────────────────────┴┐»
+«  q_2: ──────────────┼────────────────────────────┼──────────────┤ U(t[153],t[154],t[155],0) ├»
+«                     │                            │              └─────────────┬─────────────┘»
+«  q_3: ──────────────■────────────────────────────■────────────────────────────■──────────────»
+«                                                                                              »
+«orb: 2/═══════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                              »
+«                                                                                              »
+«  q_0: ──────────────■────────────────────────────■────────────────────────────■──────────────»
+«       ┌─────────────┴─────────────┐              │                            │              »
+«  q_1: ┤ U(t[168],t[169],t[170],0) ├──────────────┼────────────────────────────┼──────────────»
+«       └┬─────────────────────────┬┘┌─────────────┴─────────────┐              │              »
+«  q_2: ─┤ U(t[162],t[163],t[164]) ├─┤ U(t[171],t[172],t[173],0) ├──────────────┼──────────────»
+«        ├─────────────────────────┤ └───────────────────────────┘┌─────────────┴─────────────┐»
+«  q_3: ─┤ U(t[165],t[166],t[167]) ├──────────────────────────────┤ U(t[174],t[175],t[176],0) ├»
+«        └─────────────────────────┘                              └───────────────────────────┘»
+«orb: 2/═══════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                              »
+«       ┌───────────────────────────┐                                                          »
+«  q_0: ┤ U(t[177],t[178],t[179],0) ├──────────────────────────────────────────────────────────»
+«       └─────────────┬─────────────┘                                                          »
+«  q_1: ──────────────■────────────────────────────■────────────────────────────■──────────────»
+«                                    ┌─────────────┴─────────────┐              │              »
+«  q_2: ─────────────────────────────┤ U(t[180],t[181],t[182],0) ├──────────────┼──────────────»
+«                                    └───────────────────────────┘┌─────────────┴─────────────┐»
+«  q_3: ──────────────────────────────────────────────────────────┤ U(t[183],t[184],t[185],0) ├»
+«                                                                 └───────────────────────────┘»
+«orb: 2/═══════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                              »
+«       ┌───────────────────────────┐                                                          »
+«  q_0: ┤ U(t[186],t[187],t[188],0) ├──────────────────────────────────────────────────────────»
+«       └─────────────┬─────────────┘┌───────────────────────────┐                             »
+«  q_1: ──────────────┼──────────────┤ U(t[189],t[190],t[191],0) ├─────────────────────────────»
+«                     │              └─────────────┬─────────────┘                             »
+«  q_2: ──────────────■────────────────────────────■────────────────────────────■──────────────»
+«                                                                 ┌─────────────┴─────────────┐»
+«  q_3: ──────────────────────────────────────────────────────────┤ U(t[192],t[193],t[194],0) ├»
+«                                                                 └───────────────────────────┘»
+«orb: 2/═══════════════════════════════════════════════════════════════════════════════════════»
+«                                                                                              »
+«       ┌───────────────────────────┐ ┌─────────────────────────┐                              ┌─┐»
+«  q_0: ┤ U(t[195],t[196],t[197],0) ├─┤ U(t[204],t[205],t[206]) ├──────────────────────────────┤M├»
+«       └─────────────┬─────────────┘┌┴─────────────────────────┴┐ ┌─────────────────────────┐ └╥┘»
+«  q_1: ──────────────┼──────────────┤ U(t[198],t[199],t[200],0) ├─┤ U(t[207],t[208],t[209]) ├──╫─»
+«                     │              └─────────────┬─────────────┘┌┴─────────────────────────┴┐ ║ »
+«  q_2: ──────────────┼────────────────────────────┼──────────────┤ U(t[201],t[202],t[203],0) ├─╫─»
+«                     │                            │              └─────────────┬─────────────┘ ║ »
+«  q_3: ──────────────■────────────────────────────■────────────────────────────■───────────────╫─»
+«                                                                                               ║ »
+«orb: 2/════════════════════════════════════════════════════════════════════════════════════════╩═»
+«                                                                                               1 »
+«                                  
+«  q_0: ───────────────────────────
+«                                  
+«  q_1: ───────────────────────────
+«       ┌─────────────────────────┐
+«  q_2: ┤ U(t[210],t[211],t[212]) ├
+«       ├─────────────────────────┤
+«  q_3: ┤ U(t[213],t[214],t[215]) ├
+«       └─────────────────────────┘
+«orb: 2/═══════════════════════════
+«                                  
+circuit saved to plots/ansatz_circuit_AU.png
+
+=== fermi_hubbard, AU, L_BFGS_B (exact, init dmrg): bond dimension x layers (N_orb=8) ===
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=1 (D=2) N_layers=1  ->  qubits=9 (hardware 2), params=144
+  initial energy: -4.701324
+  VQE energy:     -4.706227
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -4.706227,  <N> = 4.0000
+  error:          1.25e+00
+  converged:      True after 180 iterations, 193 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=1 (D=2) N_layers=2  ->  qubits=9 (hardware 2), params=240
+  initial energy: -4.696879
+  VQE energy:     -4.706227
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -4.706227,  <N> = 4.0000
+  error:          1.25e+00
+  converged:      True after 144 iterations, 153 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=1 (D=2) N_layers=3  ->  qubits=9 (hardware 2), params=336
+  initial energy: -4.694076
+  VQE energy:     -4.706227
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -4.706227,  <N> = 4.0000
+  error:          1.25e+00
+  converged:      True after 117 iterations, 135 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=1  ->  qubits=10 (hardware 3), params=288
+  initial energy: -5.800268
+  VQE energy:     -5.825728
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.830337,  <N> = 3.9989
+  error:          1.27e-01
+  converged:      True after 2517 iterations, 2621 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -5.841363
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.841363,  <N> = 4.0000
+  error:          1.12e-01
+  converged:      True after 1766 iterations, 1835 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=3  ->  qubits=10 (hardware 3), params=720
+  initial energy: -5.805363
+  VQE energy:     -5.841363
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.841363,  <N> = 4.0000
+  error:          1.12e-01
+  converged:      True after 2000 iterations, 2069 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=3 (D=8) N_layers=1  ->  qubits=11 (hardware 4), params=480
+  initial energy: -5.854313
+  VQE energy:     -5.913910
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.918884,  <N> = 4.0000
+  error:          3.92e-02
+  converged:      True after 3851 iterations, 4015 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=3 (D=8) N_layers=2  ->  qubits=11 (hardware 4), params=864
+  initial energy: -5.907462
+  VQE energy:     -5.951457
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.951459,  <N> = 4.0000
+  error:          1.69e-03
+  converged:      False after 5000 iterations, 5195 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=3 (D=8) N_layers=3  ->  qubits=11 (hardware 4), params=1248
+  initial energy: -5.885849
+  VQE energy:     -5.951466
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.951466,  <N> = 4.0000
+  error:          1.68e-03
+  converged:      False after 5000 iterations, 5175 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=4 (D=16) N_layers=1  ->  qubits=12 (hardware 5), params=720
+  initial energy: -5.908311
+  VQE energy:     -5.945948
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.946925,  <N> = 4.0000
+  error:          7.20e-03
+  converged:      False after 5000 iterations, 5190 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=4 (D=16) N_layers=2  ->  qubits=12 (hardware 5), params=1320
+  initial energy: -5.910834
+  VQE energy:     -5.953051
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.953071,  <N> = 4.0000
+  error:          9.46e-05
+  converged:      False after 5000 iterations, 5163 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=4 (D=16) N_layers=3  ->  qubits=12 (hardware 5), params=1920
+  initial energy: -5.872960
+  VQE energy:     -5.953145
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.953145,  <N> = 4.0000
+  error:          1.27e-08
+  converged:      False after 5000 iterations, 5179 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+=== fermi_hubbard, AU: problem size at D=4 ===
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -2.815762
+  VQE energy:     -2.828427
+  exact energy:   -2.828427   (2 electrons)
+  <H> = -2.828427,  <N> = 2.0000
+  error:          1.10e-12
+  converged:      True after 510 iterations, 540 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=6 N_aux=2 (D=4) N_layers=2  ->  qubits=8 (hardware 3), params=378
+  initial energy: -4.215169
+  VQE energy:     -4.234733
+  exact energy:   -4.236068   (3 electrons)
+  <H> = -4.234733,  <N> = 3.0000
+  error:          1.33e-03
+  converged:      True after 1477 iterations, 1528 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=10 N_aux=2 (D=4) N_layers=2  ->  qubits=12 (hardware 3), params=630
+  initial energy: -7.339034
+  VQE energy:     -7.363872
+  exact energy:   -7.417473   (5 electrons)
+  <H> = -7.363872,  <N> = 5.0000
+  error:          5.36e-02
+  converged:      True after 808 iterations, 833 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+=== fermi_hubbard: best possible MPS (DMRG) ===
+  best possible MPS, D=2: error 1.25e+00
+  best possible MPS, D=4: error 1.12e-01
+  best possible MPS, D=8: error 1.68e-03
+  best possible MPS, D=16: error -7.37e-14
+results saved to results/sweep_fermi_hubbard_AU_L_BFGS_B_exact_init-dmrg.json
+plot saved to plots/vqe_results_fermi_hubbard_AU_L_BFGS_B_exact_init-dmrg.png
+plot saved to plots/vqe_layers_fermi_hubbard_AU_L_BFGS_B_exact_init-dmrg.png
+=== fermi_hubbard, AU: optimizers (exact, init dmrg) ===
+fermi_hubbard  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -5.841363
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.841363,  <N> = 4.0000
+  error:          1.12e-01
+  converged:      True after 1766 iterations, 1835 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+fermi_hubbard  AU  COBYLA (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -5.840620
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.840859,  <N> = 4.0000
+  error:          1.13e-01
+  converged:      None after None iterations, 5000 evaluations (COBYLA: 5000 evaluations)
+
+fermi_hubbard  AU  SPSA (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -1.242920
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -2.581987,  <N> = 3.8743
+  error:          4.71e+00
+  converged:      None after 1000 iterations, 2051 evaluations (SPSA: 2051 evaluations)
+
+fermi_hubbard  AU  NELDER_MEAD (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -5.832773
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.835843,  <N> = 3.9997
+  error:          1.20e-01
+  converged:      None after 3754 iterations, 5000 evaluations (NELDER_MEAD: 5000 evaluations)
+
+fermi_hubbard  AU  POWELL (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -5.839533
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.840148,  <N> = 4.0001
+  error:          1.14e-01
+  converged:      None after 1 iterations, 5000 evaluations (POWELL: 5000 evaluations)
+
+fermi_hubbard  AU  ADAM (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -5.840736
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.840911,  <N> = 4.0000
+  error:          1.12e-01
+  converged:      None after None iterations, 1001 evaluations (ADAM: 1001 evaluations)
+
+fermi_hubbard  AU  SLSQP (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -5.821208
+  VQE energy:     -5.841355
+  exact energy:   -5.953145   (4 electrons)
+  <H> = -5.841359,  <N> = 4.0000
+  error:          1.12e-01
+  converged:      None after 26 iterations, 53 evaluations (SLSQP: 53 evaluations)
+
+  best possible MPS, D=4: error 1.12e-01
+results saved to results/optimizers_fermi_hubbard_AU_exact_init-dmrg.json
+plot saved to plots/vqe_optimizers_fermi_hubbard_AU_exact_init-dmrg.png
+=== h2, AU, L_BFGS_B (exact, init dmrg): bond dimension x layers (N_orb=4) ===
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=1 (D=2) N_layers=1  ->  qubits=5 (hardware 2), params=72
+  initial energy: -1.134729
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          2.02e-14
+  converged:      True after 130 iterations, 139 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=1 (D=2) N_layers=2  ->  qubits=5 (hardware 2), params=120
+  initial energy: -1.136127
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          5.04e-13
+  converged:      True after 678 iterations, 743 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=1 (D=2) N_layers=3  ->  qubits=5 (hardware 2), params=168
+  initial energy: -1.132319
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          2.38e-14
+  converged:      True after 165 iterations, 179 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=1  ->  qubits=6 (hardware 3), params=144
+  initial energy: -1.136289
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          5.67e-12
+  converged:      True after 668 iterations, 710 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          7.36e-12
+  converged:      True after 1869 iterations, 1988 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=3  ->  qubits=6 (hardware 3), params=360
+  initial energy: -1.130058
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          1.64e-12
+  converged:      True after 1000 iterations, 1073 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=3 (D=8) N_layers=1  ->  qubits=7 (hardware 4), params=240
+  initial energy: -1.134479
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          1.71e-13
+  converged:      True after 566 iterations, 603 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=3 (D=8) N_layers=2  ->  qubits=7 (hardware 4), params=432
+  initial energy: -1.131860
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          9.24e-13
+  converged:      True after 1372 iterations, 1442 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=3 (D=8) N_layers=3  ->  qubits=7 (hardware 4), params=624
+  initial energy: -1.129482
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          1.96e-10
+  converged:      False after 5000 iterations, 5291 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=4 (D=16) N_layers=1  ->  qubits=8 (hardware 5), params=360
+  initial energy: -1.135638
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          8.89e-12
+  converged:      True after 1032 iterations, 1092 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=4 (D=16) N_layers=2  ->  qubits=8 (hardware 5), params=660
+  initial energy: -1.132933
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          2.39e-12
+  converged:      True after 2610 iterations, 2753 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=4 (D=16) N_layers=3  ->  qubits=8 (hardware 5), params=960
+  initial energy: -1.132923
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          1.89e-10
+  converged:      False after 5000 iterations, 5325 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+(h2 has a fixed size of 4 orbitals: no size sweep)
+
+=== h2: best possible MPS (DMRG) ===
+  best possible MPS, D=2: error 4.44e-15
+  best possible MPS, D=4: error 4.22e-15
+  best possible MPS, D=8: error 4.22e-15
+  best possible MPS, D=16: error 4.22e-15
+results saved to results/sweep_h2_AU_L_BFGS_B_exact_init-dmrg.json
+plot saved to plots/vqe_results_h2_AU_L_BFGS_B_exact_init-dmrg.png
+plot saved to plots/vqe_layers_h2_AU_L_BFGS_B_exact_init-dmrg.png
+=== h2, AU: optimizers (exact, init dmrg) ===
+h2  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -1.137306
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137306,  <N> = 2.0000
+  error:          7.36e-12
+  converged:      True after 1869 iterations, 1988 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2  AU  COBYLA (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -1.137290
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137298,  <N> = 2.0000
+  error:          1.63e-05
+  converged:      None after None iterations, 5000 evaluations (COBYLA: 5000 evaluations)
+
+h2  AU  SPSA (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -0.799935
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.001914,  <N> = 2.0559
+  error:          3.37e-01
+  converged:      None after 1000 iterations, 2051 evaluations (SPSA: 2051 evaluations)
+
+h2  AU  NELDER_MEAD (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -1.136645
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137106,  <N> = 2.0000
+  error:          6.61e-04
+  converged:      None after 3933 iterations, 5000 evaluations (NELDER_MEAD: 5000 evaluations)
+
+h2  AU  POWELL (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -1.137298
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137301,  <N> = 2.0000
+  error:          7.87e-06
+  converged:      None after 2 iterations, 4657 evaluations (POWELL: 4657 evaluations)
+
+h2  AU  ADAM (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -1.137282
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137293,  <N> = 2.0000
+  error:          2.41e-05
+  converged:      None after None iterations, 1001 evaluations (ADAM: 1001 evaluations)
+
+h2  AU  SLSQP (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -1.132173
+  VQE energy:     -1.137300
+  exact energy:   -1.137306   (2 electrons)
+  <H> = -1.137304,  <N> = 2.0000
+  error:          5.63e-06
+  converged:      None after 17 iterations, 27 evaluations (SLSQP: 27 evaluations)
+
+  best possible MPS, D=4: error 4.22e-15
+results saved to results/optimizers_h2_AU_exact_init-dmrg.json
+plot saved to plots/vqe_optimizers_h2_AU_exact_init-dmrg.png
+=== h2_stretched, AU, L_BFGS_B (exact, init dmrg): bond dimension x layers (N_orb=4) ===
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=1 (D=2) N_layers=1  ->  qubits=5 (hardware 2), params=72
+  initial energy: -0.946105
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          1.22e-15
+  converged:      True after 50 iterations, 60 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=1 (D=2) N_layers=2  ->  qubits=5 (hardware 2), params=120
+  initial energy: -0.946873
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          3.55e-15
+  converged:      True after 131 iterations, 140 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=1 (D=2) N_layers=3  ->  qubits=5 (hardware 2), params=168
+  initial energy: -0.942171
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          2.33e-15
+  converged:      True after 57 iterations, 64 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=1  ->  qubits=6 (hardware 3), params=144
+  initial energy: -0.946860
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          5.05e-14
+  converged:      True after 215 iterations, 255 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          3.51e-12
+  converged:      True after 1824 iterations, 1934 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=3  ->  qubits=6 (hardware 3), params=360
+  initial energy: -0.939225
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          1.81e-13
+  converged:      True after 752 iterations, 800 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=3 (D=8) N_layers=1  ->  qubits=7 (hardware 4), params=240
+  initial energy: -0.946751
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          1.89e-13
+  converged:      True after 797 iterations, 839 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=3 (D=8) N_layers=2  ->  qubits=7 (hardware 4), params=432
+  initial energy: -0.945419
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          8.03e-12
+  converged:      True after 1321 iterations, 1417 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=3 (D=8) N_layers=3  ->  qubits=7 (hardware 4), params=624
+  initial energy: -0.941943
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          2.83e-11
+  converged:      True after 4837 iterations, 5113 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=4 (D=16) N_layers=1  ->  qubits=8 (hardware 5), params=360
+  initial energy: -0.945881
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          5.88e-12
+  converged:      True after 866 iterations, 957 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=4 (D=16) N_layers=2  ->  qubits=8 (hardware 5), params=660
+  initial energy: -0.942438
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          1.81e-12
+  converged:      True after 1423 iterations, 1526 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=4 (D=16) N_layers=3  ->  qubits=8 (hardware 5), params=960
+  initial energy: -0.943654
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          9.69e-13
+  converged:      True after 2361 iterations, 2484 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+(h2_stretched has a fixed size of 4 orbitals: no size sweep)
+
+=== h2_stretched: best possible MPS (DMRG) ===
+  best possible MPS, D=2: error 2.55e-15
+  best possible MPS, D=4: error 2.55e-15
+  best possible MPS, D=8: error 2.55e-15
+  best possible MPS, D=16: error 2.55e-15
+results saved to results/sweep_h2_stretched_AU_L_BFGS_B_exact_init-dmrg.json
+plot saved to plots/vqe_results_h2_stretched_AU_L_BFGS_B_exact_init-dmrg.png
+plot saved to plots/vqe_layers_h2_stretched_AU_L_BFGS_B_exact_init-dmrg.png
+=== h2_stretched, AU: optimizers (exact, init dmrg) ===
+h2_stretched  AU  L_BFGS_B (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.948641
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948641,  <N> = 2.0000
+  error:          3.51e-12
+  converged:      True after 1824 iterations, 1934 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h2_stretched  AU  COBYLA (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.948635
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948639,  <N> = 2.0000
+  error:          5.89e-06
+  converged:      None after None iterations, 5000 evaluations (COBYLA: 5000 evaluations)
+
+h2_stretched  AU  SPSA (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.789241
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.898918,  <N> = 2.0180
+  error:          1.59e-01
+  converged:      None after 1000 iterations, 2051 evaluations (SPSA: 2051 evaluations)
+
+h2_stretched  AU  NELDER_MEAD (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.946533
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948291,  <N> = 2.0004
+  error:          2.11e-03
+  converged:      None after 3860 iterations, 5000 evaluations (NELDER_MEAD: 5000 evaluations)
+
+h2_stretched  AU  POWELL (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.948601
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948610,  <N> = 2.0000
+  error:          3.97e-05
+  converged:      None after 2 iterations, 5000 evaluations (POWELL: 5000 evaluations)
+
+h2_stretched  AU  ADAM (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.948477
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948577,  <N> = 2.0000
+  error:          1.64e-04
+  converged:      None after None iterations, 1001 evaluations (ADAM: 1001 evaluations)
+
+h2_stretched  AU  SLSQP (exact, init dmrg)  N_orb=4 N_aux=2 (D=4) N_layers=2  ->  qubits=6 (hardware 3), params=252
+  initial energy: -0.945105
+  VQE energy:     -0.948636
+  exact energy:   -0.948641   (2 electrons)
+  <H> = -0.948640,  <N> = 2.0000
+  error:          4.84e-06
+  converged:      None after 16 iterations, 25 evaluations (SLSQP: 25 evaluations)
+
+  best possible MPS, D=4: error 2.55e-15
+results saved to results/optimizers_h2_stretched_AU_exact_init-dmrg.json
+plot saved to plots/vqe_optimizers_h2_stretched_AU_exact_init-dmrg.png
+=== h4, AU, L_BFGS_B (exact, init dmrg): bond dimension x layers (N_orb=8) ===
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=1 (D=2) N_layers=1  ->  qubits=9 (hardware 2), params=144
+  initial energy: -1.833654
+  VQE energy:     -1.840082
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.840082,  <N> = 4.0000
+  error:          5.77e-02
+  converged:      True after 549 iterations, 586 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=1 (D=2) N_layers=2  ->  qubits=9 (hardware 2), params=240
+  initial energy: -1.836141
+  VQE energy:     -1.840082
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.840082,  <N> = 4.0000
+  error:          5.77e-02
+  converged:      True after 789 iterations, 835 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=1 (D=2) N_layers=3  ->  qubits=9 (hardware 2), params=336
+  initial energy: -1.832675
+  VQE energy:     -1.840082
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.840082,  <N> = 4.0000
+  error:          5.77e-02
+  converged:      True after 160 iterations, 197 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=1  ->  qubits=10 (hardware 3), params=288
+  initial energy: -1.754069
+  VQE energy:     -1.854719
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.854840,  <N> = 4.0000
+  error:          4.31e-02
+  converged:      False after 5000 iterations, 5396 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.870925
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.870925,  <N> = 4.0000
+  error:          2.69e-02
+  converged:      True after 901 iterations, 950 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=3  ->  qubits=10 (hardware 3), params=720
+  initial energy: -1.851058
+  VQE energy:     -1.870925
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.870925,  <N> = 4.0000
+  error:          2.69e-02
+  converged:      True after 1905 iterations, 2026 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=3 (D=8) N_layers=1  ->  qubits=11 (hardware 4), params=480
+  initial energy: -1.819536
+  VQE energy:     -1.895706
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.895706,  <N> = 4.0000
+  error:          2.07e-03
+  converged:      False after 5000 iterations, 5321 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=3 (D=8) N_layers=2  ->  qubits=11 (hardware 4), params=864
+  initial energy: -1.865786
+  VQE energy:     -1.895705
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.895706,  <N> = 4.0000
+  error:          2.08e-03
+  converged:      False after 5000 iterations, 5387 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=3 (D=8) N_layers=3  ->  qubits=11 (hardware 4), params=1248
+  initial energy: -1.857072
+  VQE energy:     -1.895706
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.895706,  <N> = 4.0000
+  error:          2.07e-03
+  converged:      False after 5000 iterations, 5299 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=4 (D=16) N_layers=1  ->  qubits=12 (hardware 5), params=720
+  initial energy: -1.860276
+  VQE energy:     -1.897051
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.897060,  <N> = 4.0000
+  error:          7.30e-04
+  converged:      False after 5000 iterations, 5405 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=4 (D=16) N_layers=2  ->  qubits=12 (hardware 5), params=1320
+  initial energy: -1.873052
+  VQE energy:     -1.897780
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.897780,  <N> = 4.0000
+  error:          1.09e-06
+  converged:      False after 5000 iterations, 5305 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=4 (D=16) N_layers=3  ->  qubits=12 (hardware 5), params=1920
+  initial energy: -1.842283
+  VQE energy:     -1.897780
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.897780,  <N> = 4.0000
+  error:          3.28e-07
+  converged:      False after 5000 iterations, 5299 evaluations (STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT)
+
+(h4 has a fixed size of 8 orbitals: no size sweep)
+
+=== h4: best possible MPS (DMRG) ===
+  best possible MPS, D=2: error 5.77e-02
+  best possible MPS, D=4: error 2.69e-02
+  best possible MPS, D=8: error 2.07e-03
+  best possible MPS, D=16: error 1.57e-12
+results saved to results/sweep_h4_AU_L_BFGS_B_exact_init-dmrg.json
+plot saved to plots/vqe_results_h4_AU_L_BFGS_B_exact_init-dmrg.png
+plot saved to plots/vqe_layers_h4_AU_L_BFGS_B_exact_init-dmrg.png
+=== h4, AU: optimizers (exact, init dmrg) ===
+h4  AU  L_BFGS_B (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.870925
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.870925,  <N> = 4.0000
+  error:          2.69e-02
+  converged:      True after 901 iterations, 950 evaluations (CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH)
+
+h4  AU  COBYLA (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.870432
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.870746,  <N> = 4.0000
+  error:          2.73e-02
+  converged:      None after None iterations, 5000 evaluations (COBYLA: 5000 evaluations)
+
+h4  AU  SPSA (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.321279
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.674124,  <N> = 3.9675
+  error:          5.77e-01
+  converged:      None after 1000 iterations, 2051 evaluations (SPSA: 2051 evaluations)
+
+h4  AU  NELDER_MEAD (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.864225
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.869493,  <N> = 4.0005
+  error:          3.36e-02
+  converged:      None after 3809 iterations, 5000 evaluations (NELDER_MEAD: 5000 evaluations)
+
+h4  AU  POWELL (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.869426
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.870549,  <N> = 4.0001
+  error:          2.84e-02
+  converged:      None after 1 iterations, 5000 evaluations (POWELL: 5000 evaluations)
+
+h4  AU  ADAM (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.870488
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.870849,  <N> = 4.0000
+  error:          2.73e-02
+  converged:      None after None iterations, 1001 evaluations (ADAM: 1001 evaluations)
+
+h4  AU  SLSQP (exact, init dmrg)  N_orb=8 N_aux=2 (D=4) N_layers=2  ->  qubits=10 (hardware 3), params=504
+  initial energy: -1.855699
+  VQE energy:     -1.870917
+  exact energy:   -1.897781   (4 electrons)
+  <H> = -1.870921,  <N> = 4.0000
+  error:          2.69e-02
+  converged:      None after 25 iterations, 49 evaluations (SLSQP: 49 evaluations)
+
+  best possible MPS, D=4: error 2.69e-02
+results saved to results/optimizers_h4_AU_exact_init-dmrg.json
+plot saved to plots/vqe_optimizers_h4_AU_exact_init-dmrg.png

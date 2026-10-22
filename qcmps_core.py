@@ -616,11 +616,15 @@ def pauli_to_mpo(H, cutoff: float = 1e-12):
     return mpo
 
 
-def best_mps_energy_for(H_small, bond_dim: int, n_starts: int = 5) -> float:
+_BEST_MPS_CACHE = {}
+
+
+def best_mps_for(H_small, bond_dim: int, n_starts: int = 5):
     """
-    Lowest energy of any MPS with bond dimension `bond_dim` for any
-    Hamiltonian on the orbital qubits (DMRG with quimb). The floor a QCMPS
-    with D = bond_dim can reach.
+    Lowest-energy MPS with bond dimension `bond_dim` for any Hamiltonian on
+    the orbital qubits (DMRG with quimb). Returns (energy, quimb MPS). The
+    energy is the floor a QCMPS with D = bond_dim can reach. Cached, so the
+    reference lines and the DMRG initialization share one calculation.
     For fermionic models pass H_small with the particle penalty (get_model
     does that), otherwise DMRG may land in a sector with another number of
     electrons. Not reliable for bond_dim = 1.
@@ -632,22 +636,33 @@ def best_mps_energy_for(H_small, bond_dim: int, n_starts: int = 5) -> float:
     """
     import quimb.tensor as qtn
 
-    H = pauli_to_mpo(H_small)
     n = H_small.num_qubits
     d_max = 2 ** (n // 2)
     bond_dim = min(bond_dim, d_max)            # larger D adds nothing for n sites
+    key = (tuple(H_small.to_list()), bond_dim, n_starts)
+    if key in _BEST_MPS_CACHE:
+        return _BEST_MPS_CACHE[key]
+    H = pauli_to_mpo(H_small)
+
+    best = (np.inf, None)
+
+    def keep(dmrg):
+        nonlocal best
+        e = float(np.real(dmrg.energy))
+        if e < best[0]:
+            best = (e, dmrg.state.copy())
 
     def polish(state):
         dmrg = qtn.DMRG1(H, bond_dims=[bond_dim], p0=state)
         dmrg.solve(tol=1e-13, max_sweeps=300, verbosity=0)
-        return float(np.real(dmrg.energy))
+        keep(dmrg)
 
-    best = np.inf
     for s in range(n_starts):
         dmrg = qtn.DMRG2(H, bond_dims=[bond_dim], cutoffs=1e-14,
                          p0=qtn.MPS_rand_state(n, bond_dim, seed=s))
         dmrg.solve(tol=1e-12, max_sweeps=300, verbosity=0)
-        best = min(best, float(np.real(dmrg.energy)), polish(dmrg.state))
+        keep(dmrg)
+        polish(dmrg.state)
 
         if bond_dim < d_max:                   # from a larger D, compressed down
             big = min(2 * bond_dim, d_max)
@@ -656,8 +671,14 @@ def best_mps_energy_for(H_small, bond_dim: int, n_starts: int = 5) -> float:
             dmrg.solve(tol=1e-12, max_sweeps=300, verbosity=0)
             state = dmrg.state.copy()
             state.compress(max_bond=bond_dim)
-            best = min(best, polish(state))
+            polish(state)
+    _BEST_MPS_CACHE[key] = best
     return best
+
+
+def best_mps_energy_for(H_small, bond_dim: int, n_starts: int = 5) -> float:
+    """Energy of best_mps_for: the floor a QCMPS with D = bond_dim can reach."""
+    return best_mps_for(H_small, bond_dim, n_starts)[0]
 
 
 # ----------------------------------------------------------------------------
@@ -673,7 +694,10 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
                    optimizer_options: dict | None = None,
                    energy_mode: str = "exact",
                    shots: int = 8192,
-                   particle_penalty: float | None = None) -> dict:
+                   particle_penalty: float | None = None,
+                   init: str = "random",
+                   init_params=None,
+                   init_noise: float = 0.01) -> dict:
     """
     Build the QCMPS ansatz for `n_orb` orbitals/sites, optimize it, and
     compare against the exact ground-state energy.
@@ -701,6 +725,15 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
     The optimization is repeated from `n_seeds` random starting points
     (seeds seed, seed+1, ...) and the lowest exact energy is kept.
 
+    init (optional, default "random" = as before): where the optimization starts
+      "random": random angles, scale 0.5 (one draw per seed)
+      "dmrg"  : the circuit fitted to the best MPS with the same D (DMRG), see
+                qcmps_init.dmrg_initial_params
+      "grow"  : init_params must be given, e.g. the previous layer's result
+                extended by qcmps_init.grow_params (qcmps_sweeps does that)
+    With "dmrg" / "grow" every seed starts from the same point plus a small
+    random kick of size init_noise, so the seeds still differ.
+
     Returns a dict with the sizing info, the optimization result of the best
     seed and the error vs. exact diagonalization, so you can loop over this
     and collect results (e.g. into a DataFrame) without touching global state.
@@ -724,9 +757,25 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
     if energy_mode not in ("exact", "sampled"):
         raise ValueError(f"energy_mode must be 'exact' or 'sampled' (got {energy_mode!r})")
 
+    init_info = {}
+    if init == "dmrg" and init_params is None:
+        from qcmps_init import dmrg_initial_params
+        init_params, init_info = dmrg_initial_params(H_small, n_orb, n_aux, n_layers,
+                                                     entangler)
+    elif init == "grow" and init_params is None:
+        raise ValueError("init='grow' needs init_params (see qcmps_init.grow_params)")
+    elif init not in ("random", "dmrg", "grow"):
+        raise ValueError(f"init must be 'random', 'dmrg' or 'grow' (got {init!r})")
+    if init_params is not None and len(init_params) != n_params:
+        raise ValueError(f"init_params has {len(init_params)} values, the circuit {n_params}")
+
     runs = []
     for s in range(seed, seed + n_seeds):
-        x0 = np.random.default_rng(s).normal(scale=0.5, size=n_params)
+        if init_params is None:
+            x0 = np.random.default_rng(s).normal(scale=0.5, size=n_params)
+        else:
+            x0 = (np.asarray(init_params, dtype=float)
+                  + np.random.default_rng(s).normal(scale=init_noise, size=n_params))
         if energy_mode == "exact":
             out = optimize(x0, energy_and_grad.energy, energy_and_grad, optimizer, options)
         else:
@@ -768,6 +817,8 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
         "exact_energy": exact,
         "n_electrons": n_el,
         "particle_penalty": model["penalty"],
+        "init": init,
+        **{f"init_{k}": v for k, v in init_info.items()},
         "product_energy": (product_state_energy(n_orb, **model["params"])
                            if hamiltonian == "tfim" else None),
         "error": e_final - exact,
@@ -783,7 +834,7 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
     }
 
     if verbose:
-        print(f"{hamiltonian}  {entangler}  {optimizer} ({energy_mode})  N_orb={n_orb} "
+        print(f"{hamiltonian}  {entangler}  {optimizer} ({energy_mode}, init {init})  N_orb={n_orb} "
               f"N_aux={n_aux} (D={result['bond_dim']}) N_layers={n_layers}  ->  "
               f"qubits={result['n_qubits']} (hardware {1 + n_aux}), params={n_params}")
         if n_seeds > 1:

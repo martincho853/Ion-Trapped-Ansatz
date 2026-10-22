@@ -17,6 +17,9 @@ Usage
   python qcmps_sweeps.py --hamiltonian h4 --entangler AU
                                               one job of the full run (e.g. one per
                                               node / SLURM array task)
+  python qcmps_sweeps.py --init dmrg          same sweeps, optimizations started from the
+                                              circuit fitted to the best MPS (or --init grow:
+                                              each layer from the previous one)
   python qcmps_sweeps.py --replot             redraw every figure from the saved results
   python qcmps_sweeps.py --refresh-dmrg       recompute only the DMRG reference lines in the
                                               saved results (no VQE), then redraw
@@ -60,6 +63,7 @@ from qcmps_core import (
     get_model,
     run_experiment,
 )
+from qcmps_init import grow_params
 
 # ----------------------------------------------------------------------------
 # CONFIG
@@ -94,11 +98,21 @@ OPTIMIZER_OPTIONS = {
 ENERGY_MODE = "exact"
 SHOTS = 8192
 
+# Starting point of every optimization (optional; "random" = as before):
+#   "random": random angles
+#   "dmrg"  : the circuit fitted to the best MPS with the same D (classical
+#             DMRG), see qcmps_init.py
+#   "grow"  : every number of layers starts from the solution with one layer
+#             less, the new layer as the identity (1 layer: random angles)
+# Results of other inits get "_init-<init>" in their file names, so they do
+# not overwrite the random ones.
+INIT = "random"
+
 N_ORB = 8                        # sites / spin orbitals for the spin chains and Hubbard
 # n_aux values, D = 2**n_aux (at most 8 values: one colour each). For 8
 # orbitals the best MPS is exact only from D = 16, so LU goes up to there;
 # AU is much more expensive per point (all pairs, both directions).
-AUX_SWEEP = {"LU": [1, 2, 3, 4], "AU": [1, 2, 3, 4]}   # D = 2..16 (LU), 2..8 (AU)
+AUX_SWEEP = {"LU": [1, 2, 3, 4], "AU": [1, 2, 3, 4]}   # D = 2..16 for both
 N_LAYERS = 2                     # layers used in the bond-dimension and size sweeps
 LAYER_SWEEP = [1, 2, 3]         # layers for the layer sweep (N_LAYERS is always included)
 
@@ -150,7 +164,8 @@ def _style(ax, xlabel, ylabel, title, logy=True):
 
 def _label(r):
     return (f"{r['hamiltonian']}, {r['entangler']}, {r['optimizer']}"
-            + (f", {r['shots']} shots" if r.get("energy_mode") == "sampled" else ""))
+            + (f", {r['shots']} shots" if r.get("energy_mode") == "sampled" else "")
+            + (f", init {r['init']}" if r.get("init", "random") != "random" else ""))
 
 
 def _convergence(r):
@@ -343,7 +358,9 @@ def plot_optimizer_comparison(results, best_mps_error=None, path="vqe_optimizers
                               label="best possible MPS with that D (DMRG)"))
     ax_c.legend(handles=handles, frameon=False, labelcolor=INK, fontsize=9)
     fig.suptitle(f"Optimizers: {r0['hamiltonian']}, {r0['entangler']}, N_orb = {r0['n_orb']}, "
-                 f"D = {r0['bond_dim']}, N_layers = {r0['n_layers']} ({r0['energy_mode']})",
+                 f"D = {r0['bond_dim']}, N_layers = {r0['n_layers']} ({r0['energy_mode']}"
+                 + (f", init {r0['init']}" if r0.get("init", "random") != "random" else "")
+                 + ")",
                  fontsize=12, fontweight="bold", color=INK)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
@@ -380,13 +397,41 @@ def load(path):
 # ----------------------------------------------------------------------------
 # Sweeps
 # ----------------------------------------------------------------------------
-def _run(cfg, hamiltonian, entangler, optimizer, n, n_aux, n_layers):
+def _run(cfg, hamiltonian, entangler, optimizer, n, n_aux, n_layers,
+         init="random", init_params=None):
     return run_experiment(
         n_orb=n, n_aux=n_aux, n_layers=n_layers, entangler=entangler,
         n_seeds=cfg.N_SEEDS, hamiltonian=hamiltonian,
         model_params=cfg.MODEL_PARAMS.get(hamiltonian),
         optimizer=optimizer, optimizer_options=cfg.OPTIMIZER_OPTIONS.get(optimizer),
-        energy_mode=cfg.ENERGY_MODE, shots=cfg.SHOTS)
+        energy_mode=cfg.ENERGY_MODE, shots=cfg.SHOTS,
+        init=init, init_params=init_params)
+
+
+def _run_init(cfg, hamiltonian, entangler, optimizer, n, n_aux, n_layers, cache):
+    """
+    _run with the starting point of cfg.INIT. For "grow" it first gets the
+    solution with one layer less (from `cache`, optimized with cfg.OPTIMIZER)
+    and starts from it with the new layer as the identity.
+    """
+    if cfg.INIT != "grow":
+        return _run(cfg, hamiltonian, entangler, optimizer, n, n_aux, n_layers, init=cfg.INIT)
+    if n_layers == 1:
+        return _run(cfg, hamiltonian, entangler, optimizer, n, n_aux, n_layers)
+    prev = _cached(cfg, hamiltonian, entangler, cfg.OPTIMIZER, n, n_aux, n_layers - 1, cache)
+    start = grow_params(prev["params"], n, n_aux, n_layers - 1, entangler)
+    return _run(cfg, hamiltonian, entangler, optimizer, n, n_aux, n_layers,
+                init="grow", init_params=start)
+
+
+def _cached(cfg, hamiltonian, entangler, optimizer, n, n_aux, n_layers, cache):
+    """Every (optimizer, n_orb, n_aux, n_layers) is optimized only once."""
+    key = (optimizer, n, n_aux, n_layers)
+    if key not in cache:
+        cache[key] = _run_init(cfg, hamiltonian, entangler, optimizer, n, n_aux,
+                               n_layers, cache)
+        print()
+    return cache[key]
 
 
 def _best_mps_errors(cfg, hamiltonian, n_orb, exact, aux_values):
@@ -410,16 +455,12 @@ def run_sweep(cfg, hamiltonian, entangler):
     n_orb = FIXED_N_ORB.get(hamiltonian, cfg.N_ORB)
     aux_values = _aux_values(cfg, entangler)
     layer_values = sorted(set(cfg.LAYER_SWEEP) | {cfg.N_LAYERS})
-    cache = {}          # every (n_orb, n_aux, n_layers) is optimized only once
+    cache = {}
 
     def run(n, n_aux, n_layers):
-        key = (n, n_aux, n_layers)
-        if key not in cache:
-            cache[key] = _run(cfg, hamiltonian, entangler, cfg.OPTIMIZER, n, n_aux, n_layers)
-            print()
-        return cache[key]
+        return _cached(cfg, hamiltonian, entangler, cfg.OPTIMIZER, n, n_aux, n_layers, cache)
 
-    print(f"=== {hamiltonian}, {entangler}, {cfg.OPTIMIZER} ({cfg.ENERGY_MODE}): "
+    print(f"=== {hamiltonian}, {entangler}, {cfg.OPTIMIZER} ({cfg.ENERGY_MODE}, init {cfg.INIT}): "
           f"bond dimension x layers (N_orb={n_orb}) ===")
     grid = [run(n_orb, n_aux, n_layers)
             for n_aux in aux_values for n_layers in layer_values]
@@ -446,12 +487,14 @@ def run_sweep(cfg, hamiltonian, entangler):
 def run_optimizer_comparison(cfg, hamiltonian, entangler):
     """Every optimizer of OPTIMIZER_SWEEP at one (n_orb, D, layers) configuration."""
     n_orb = FIXED_N_ORB.get(hamiltonian, cfg.N_ORB)
-    print(f"=== {hamiltonian}, {entangler}: optimizers ({cfg.ENERGY_MODE}) ===")
+    print(f"=== {hamiltonian}, {entangler}: optimizers ({cfg.ENERGY_MODE}, init {cfg.INIT}) ===")
     results = []
+    cache = {}          # for "grow": the shared solution with one layer less
     for optimizer in cfg.OPTIMIZER_SWEEP:
         try:
-            results.append(_run(cfg, hamiltonian, entangler, optimizer, n_orb,
-                                cfg.OPTIMIZER_SWEEP_AUX, cfg.OPTIMIZER_SWEEP_LAYERS))
+            results.append(_run_init(cfg, hamiltonian, entangler, optimizer, n_orb,
+                                     cfg.OPTIMIZER_SWEEP_AUX, cfg.OPTIMIZER_SWEEP_LAYERS,
+                                     cache))
         except ValueError as err:          # gradient optimizer with sampled energies
             print(f"  skipping {optimizer}: {err}")
         print()
@@ -462,10 +505,15 @@ def run_optimizer_comparison(cfg, hamiltonian, entangler):
     return {"results": results, "best_mps_error": best}
 
 
+def _init_suffix(cfg):
+    return "" if cfg.INIT == "random" else f"_init-{cfg.INIT}"
+
+
 def _names(cfg, hamiltonian, entangler):
     tag = f"{hamiltonian}_{entangler}"
-    return (os.path.join(cfg.RESULTS_DIR, f"sweep_{tag}_{cfg.OPTIMIZER}_{cfg.ENERGY_MODE}.json"),
-            os.path.join(cfg.RESULTS_DIR, f"optimizers_{tag}_{cfg.ENERGY_MODE}.json"))
+    end = f"{cfg.ENERGY_MODE}{_init_suffix(cfg)}.json"
+    return (os.path.join(cfg.RESULTS_DIR, f"sweep_{tag}_{cfg.OPTIMIZER}_{end}"),
+            os.path.join(cfg.RESULTS_DIR, f"optimizers_{tag}_{end}"))
 
 
 def plot_sweep(cfg, data, tag):
@@ -552,6 +600,11 @@ def main():
     parser.add_argument("--optimizer", help="optimizer of the D / layer / size sweeps")
     parser.add_argument("--energy-mode", choices=["exact", "sampled"])
     parser.add_argument("--shots", type=int)
+    parser.add_argument("--init", choices=["random", "dmrg", "grow"],
+                        help="starting point of the optimizations (default: INIT)")
+    parser.add_argument("--seeds", type=int,
+                        help="restarts per point (default: N_SEEDS); with --init dmrg "
+                             "all seeds start from the same fit, so 1 is enough")
     parser.add_argument("--skip-sweeps", action="store_true",
                         help="only the optimizer comparison")
     parser.add_argument("--skip-optimizers", action="store_true",
@@ -573,7 +626,8 @@ def main():
     for key, value in (("HAMILTONIANS_TO_RUN", args.hamiltonian),
                        ("ENTANGLERS", args.entangler), ("OPTIMIZER", args.optimizer),
                        ("ENERGY_MODE", args.energy_mode), ("SHOTS", args.shots),
-                       ("RESULTS_DIR", args.results_dir), ("PLOTS_DIR", args.plots_dir)):
+                       ("RESULTS_DIR", args.results_dir), ("PLOTS_DIR", args.plots_dir),
+                       ("INIT", args.init), ("N_SEEDS", args.seeds)):
         if value is not None:
             setattr(cfg, key, value)
 
@@ -610,12 +664,12 @@ def main():
                 data = run_sweep(cfg, hamiltonian, entangler)
                 save({"config": {k: v for k, v in vars(cfg).items() if k != "SMOKE"},
                       **data}, sweep_path)
-                plot_sweep(cfg, data, f"{tag}_{cfg.OPTIMIZER}_{cfg.ENERGY_MODE}")
+                plot_sweep(cfg, data, f"{tag}_{cfg.OPTIMIZER}_{cfg.ENERGY_MODE}{_init_suffix(cfg)}")
             if not args.skip_optimizers:
                 data = run_optimizer_comparison(cfg, hamiltonian, entangler)
                 save({"config": {k: v for k, v in vars(cfg).items() if k != "SMOKE"},
                       **data}, opt_path)
-                plot_comparison(cfg, data, f"{tag}_{cfg.ENERGY_MODE}")
+                plot_comparison(cfg, data, f"{tag}_{cfg.ENERGY_MODE}{_init_suffix(cfg)}")
 
 
 if __name__ == "__main__":
