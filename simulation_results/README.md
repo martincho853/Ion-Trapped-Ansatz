@@ -16,7 +16,7 @@ Each run folder has:
 | `1_random_start_8_models/` | tfim, mixed_field_ising, heisenberg_xxz, j1j2_heisenberg, fermi_hubbard, h2, h2_stretched, h4 | random | 3 | 2–16 (LU), 2–8 (AU) | 1–3 |
 | `2_dmrg_start_8_models/` | the same 8 | DMRG (`--init dmrg`) | 1 | 2–16 | 1–3 |
 | `3_molecules/` | h2_631g, h2o_631g (random and DMRG), h6 (DMRG only) | see file name | 3 (random), 1 (DMRG) | 2–16 (h6: 2–8) | 1–3 |
-| `comparisons/` | random vs DMRG figures (`compare_inits.py`): `compare_init_*` for the 8 models, `compare_molecules_*` for the molecules, and `compare_molecules_d_needed.png` (bond dimension needed for chemical accuracy) | | | | |
+| `comparisons/` | random vs DMRG figures (`compare_inits.py`): `compare_init_*` for the 8 models, `compare_molecules_*` for the molecules, and `compare_molecules_d_needed.png` (error vs D of the four molecules, DMRG start) | | | | |
 
 File names: `<type>_<model>_<LU|AU>_<optimizer>_exact[_init-dmrg]`.
 Without `_init-dmrg` = random start.
@@ -32,4 +32,7 @@ Without `_init-dmrg` = random start.
   the H6 chain in STO-3G, 12 qubits; run without D = 16 and without the
   optimizer comparison, because of the cost. The logs of this run were not
   downloaded.
-- In the molecule figures, the dash-dot line is chemical accuracy (1.6 mHa).
+- Errors below 1e-10 are exact up to numerical noise; in the comparison
+  figures they are drawn as triangles on an "exact" row at the bottom of the axis.
+- The chemical-accuracy line (1.6 mHa) is off; set `SHOW_CHEM_ACC = True` in
+  `qcmps_sweeps.py` and redraw to show it in the molecule plots.

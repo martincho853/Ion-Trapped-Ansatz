@@ -151,11 +151,12 @@ FLOOR = 1e-12        # errors that are numerically ~0 (or < 0) are drawn at this
 
 
 CHEM_ACC = 1.6e-3    # chemical accuracy, in hartree: drawn for the molecules only
+SHOW_CHEM_ACC = False  # True: draw the chemical-accuracy line in the molecule plots
 
 
 def _chem_acc(ax, r):
     """Dash-dot line at chemical accuracy if r is a molecule. True if drawn."""
-    if r["hamiltonian"] not in FIXED_N_ORB:
+    if not SHOW_CHEM_ACC or r["hamiltonian"] not in FIXED_N_ORB:
         return False
     ax.axhline(CHEM_ACC, color=INK, linewidth=1, linestyle="-.", zorder=0)
     return True
