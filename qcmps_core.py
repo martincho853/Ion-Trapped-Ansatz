@@ -1,11 +1,12 @@
 """
-QCMPS ansatz + VQE machinery (Fan et al., arXiv:2301.06376, Fig. 4).
+QCMPS ansatz + VQE with shot-based energies (Fan et al., arXiv:2301.06376, Fig. 4).
 
-Everything about the model lives here: circuit, Hamiltonian dispatch, exact
-gradient, reference energies and `run_experiment`. The loops over parameters
+Everything about the model lives here: circuit, Hamiltonian dispatch, sampled
+energy, reference energies and `run_experiment`. The loops over parameters
 and the plots live in qcmps_sweeps.py, which imports this module.
 The Hamiltonian builders (tfim, h2_hamiltonian, h4_hamiltonian, heisenberg_xxz)
-stay in hamiltonians_to_test.py.
+stay in hamiltonians_to_test.py and the trapped-ion noise model in
+qcmps_iontrap.py.
 
 Circuit
 -------
@@ -20,36 +21,28 @@ Entangling layers (3-parameter controlled-U gates):
 Parameters per block: 3 N_q + n_layers (3 n_entanglers + 3 N_q), which
 reproduces the paper's Table 1 (LU-4(1) = 33, AU-4(1) = 60).
 
-Two versions of the same circuit
---------------------------------
-* build_sequential_circuit: the hardware circuit, 1 + n_aux qubits, physical
-  qubit measured and reset after every block.
-* build_ansatz: the version that is simulated. Each orbital gets its own fresh
-  qubit and nothing is reset (deferred-measurement principle), so the final
-  state is pure and the energy is exact. Layout: aux = 0..n_aux-1,
-  orbital k = n_aux + k. Total qubits: n_orb + n_aux.
+The circuit that is run is build_sequential_circuit: the hardware circuit,
+1 + n_aux qubits, physical qubit measured and reset after every block.
+build_ansatz is the same circuit with one fresh qubit per orbital and no reset
+(aux = 0..n_aux-1, orbital k = n_aux + k); it is only used for drawing, for
+counting gates and by qcmps_init.
 
-Both give exactly the same measurement statistics, so the same energy.
-
-Energy modes (run_experiment(energy_mode=...))
-----------------------------------------------
-* "exact":   statevector of build_ansatz; exact energy and exact gradient.
-* "sampled": build_sequential_circuit run on qiskit-aer with `shots` shots,
-             one circuit per group of qubit-wise commuting Pauli terms (the
-             physical qubit is rotated to the measured basis before each
-             mid-circuit measurement). This is what hardware does: noisy
-             energies, no gradient, so only gradient-free optimizers.
-
-Gradient
---------
-make_energy_and_grad_fn computes the exact gradient by the adjoint method
-(~3 statevector passes instead of ~n_params for finite differences).
+Energy
+------
+Every energy is estimated from shots, like on hardware: make_sampled_energy_fn
+runs the sequential circuit on qiskit-aer, one circuit per group of
+qubit-wise commuting Pauli terms (the physical qubit is rotated to the
+measured basis before each mid-circuit measurement). Pass noise_model
+(qcmps_iontrap.ion_trap_noise_model()) to run it with noise. Shots give no
+gradient, so only gradient-free optimizers are available.
+The statevector simulation with the exact adjoint gradient is not in this
+file any more: it is in qcmps_exact.py, which qcmps_init needs for its
+classical fit of the circuit to a target state.
 
 Optimizers
 ----------
-"L_BFGS_B" is scipy's L-BFGS-B with the exact gradient (as before). Any other
-name is taken from qiskit_algorithms.optimizers (COBYLA, SPSA, NELDER_MEAD,
-POWELL, ADAM, SLSQP, ...); those that use gradients get the exact one.
+Any gradient-free class of qiskit_algorithms.optimizers: COBYLA (default),
+SPSA, NELDER_MEAD, POWELL, ...
 """
 
 from itertools import permutations
@@ -287,151 +280,11 @@ def ground_energy(H, n_electrons: int | None = None) -> float:
 
 
 # ----------------------------------------------------------------------------
-# Analytic gradient (adjoint method)
-# ----------------------------------------------------------------------------
-# Exact dE/dtheta for every parameter at the cost of ~3 statevector passes,
-# instead of ~n_params passes for finite differences. Only supports the gates
-# the ansatz uses: ry, rz, u, cu.
-
-def _u3(th, ph, la):
-    """Qiskit's U(theta, phi, lambda) single-qubit matrix."""
-    c, s = np.cos(th / 2), np.sin(th / 2)
-    return np.array([[c, -np.exp(1j * la) * s],
-                     [np.exp(1j * ph) * s, np.exp(1j * (ph + la)) * c]])
-
-
-def _du3(th, ph, la, j):
-    """Derivative of _u3 with respect to its j-th parameter."""
-    c, s = np.cos(th / 2), np.sin(th / 2)
-    e_l, e_p, e_pl = np.exp(1j * la), np.exp(1j * ph), np.exp(1j * (ph + la))
-    if j == 0:
-        return 0.5 * np.array([[-s, -e_l * c], [e_p * c, -e_pl * s]])
-    if j == 1:
-        return np.array([[0, 0], [1j * e_p * s, 1j * e_pl * c]])
-    return np.array([[0, -1j * e_l * s], [0, 1j * e_pl * c]])
-
-
-def _gate(name, v):
-    if name == "ry":
-        c, s = np.cos(v[0] / 2), np.sin(v[0] / 2)
-        return np.array([[c, -s], [s, c]], dtype=complex)
-    if name == "rz":
-        return np.diag([np.exp(-0.5j * v[0]), np.exp(0.5j * v[0])])
-    if name == "u":
-        return _u3(*v)
-    if name == "cu":
-        th, ph, la, ga = v
-        return _controlled(np.exp(1j * ga) * _u3(th, ph, la), identity=True)
-    raise ValueError(f"unsupported gate {name}")
-
-
-def _dgate(name, v, j):
-    """Derivative of _gate(name, v) with respect to its j-th parameter."""
-    if name == "ry":
-        c, s = np.cos(v[0] / 2), np.sin(v[0] / 2)
-        return 0.5 * np.array([[-s, -c], [c, -s]], dtype=complex)
-    if name == "rz":
-        return np.diag([-0.5j * np.exp(-0.5j * v[0]), 0.5j * np.exp(0.5j * v[0])])
-    if name == "u":
-        return _du3(*v, j)
-    if name == "cu":
-        th, ph, la, ga = v
-        du = 1j * _u3(th, ph, la) if j == 3 else _du3(th, ph, la, j)
-        return _controlled(np.exp(1j * ga) * du, identity=False)
-    raise ValueError(f"unsupported gate {name}")
-
-
-def _controlled(u, identity):
-    """4x4 matrix in (control, target) order; |0><0| block is I or 0."""
-    g = np.zeros((4, 4), dtype=complex)
-    if identity:
-        g[0, 0] = g[1, 1] = 1.0
-    g[2:, 2:] = u
-    return g
-
-
-def _apply(m, psi, axes):
-    """Apply a 1- or 2-qubit matrix `m` to the tensor `psi` on `axes`."""
-    k = len(axes)
-    m = m.reshape([2] * (2 * k))
-    out = np.tensordot(m, psi, axes=(list(range(k, 2 * k)), axes))
-    return np.moveaxis(out, list(range(k)), axes)
-
-
-def make_energy_and_grad_fn(qc, theta, H, psi0=None, n_spectator: int = 0):
-    """
-    Returns f(x) -> (E, dE/dx) for scipy.optimize.minimize(..., jac=True);
-    f.energy(x) gives the energy alone (one forward pass, no gradient).
-    H: a SparsePauliOp, or directly a (dense or sparse) matrix in qiskit
-    qubit order. psi0: initial statevector (qiskit order); default |0...0>.
-    n_spectator: H acts only on the qubits above the first n_spectator ones
-    and is given on those qubits alone (e.g. the orbital Hamiltonian, with
-    the n_aux aux qubits as spectators), i.e. the full operator is H x I.
-    Much less memory than building H on the whole register.
-    """
-    n = qc.num_qubits
-    index = {p: i for i, p in enumerate(theta)}
-    program = []   # (gate name, tensor axes, param indices (-1 = constant), constants)
-    for inst in qc.data:
-        op = inst.operation
-        if op.name == "barrier":            # drawing aid only, acts as identity
-            continue
-        # statevector tensor axis for qubit q is n-1-q (qiskit little-endian)
-        axes = [n - 1 - qc.find_bit(q).index for q in inst.qubits]
-        idx = [index.get(p, -1) if hasattr(p, "parameters") else -1 for p in op.params]
-        const = [0.0 if i >= 0 else float(p) for i, p in zip(idx, op.params)]
-        program.append((op.name, axes, idx, const))
-    H_mat = H.to_matrix(sparse=True) if hasattr(H, "to_matrix") else H
-    if psi0 is None:
-        psi_init = np.zeros([2] * n, dtype=complex)
-        psi_init[(0,) * n] = 1.0
-    else:
-        psi_init = np.asarray(psi0, dtype=complex).reshape([2] * n)
-
-    def apply_H(psi):
-        # rows = the qubits H acts on (high bits), columns = spectators (low bits)
-        return (H_mat @ psi.reshape(-1, 2 ** n_spectator)).reshape([2] * n)
-
-    def values(x):
-        return [[x[i] if i >= 0 else c for i, c in zip(idx, const)]
-                for _, _, idx, const in program]
-
-    def forward(vals):
-        psi = psi_init
-        for (name, axes, _, _), v in zip(program, vals):
-            psi = _apply(_gate(name, v), psi, axes)
-        return psi
-
-    def energy(x):
-        psi = forward(values(x))
-        return float(np.real(np.vdot(psi, apply_H(psi))))
-
-    def energy_and_grad(x):
-        vals = values(x)
-        psi = forward(vals)
-        lam = apply_H(psi)
-        energy = float(np.real(np.vdot(psi, lam)))
-
-        grad = np.zeros(len(x))
-        for (name, axes, idx, _), v in zip(reversed(program), reversed(vals)):
-            u_dag = _gate(name, v).conj().T
-            psi = _apply(u_dag, psi, axes)          # state before this gate
-            for j, i in enumerate(idx):
-                if i >= 0:
-                    dpsi = _apply(_dgate(name, v, j), psi, axes)
-                    grad[i] += 2 * np.real(np.vdot(lam, dpsi))
-            lam = _apply(u_dag, lam, axes)
-        return energy, grad
-
-    energy_and_grad.energy = energy
-    return energy_and_grad
-
-
-# ----------------------------------------------------------------------------
 # Sampled energy: the hardware circuit with measure + reset
 # ----------------------------------------------------------------------------
 def make_sampled_energy_fn(n_orb: int, n_aux: int, n_layers: int, entangler: str,
-                           H_small, shots: int = 8192, seed: int | None = None):
+                           H_small, shots: int = 8192, seed: int | None = None,
+                           noise_model=None, noise_basis=("u", "cx")):
     """
     Returns energy(x): <H_small> estimated from `shots` runs of the sequential
     circuit (1 + n_aux qubits, measure + reset after every block) on
@@ -439,11 +292,22 @@ def make_sampled_energy_fn(n_orb: int, n_aux: int, n_layers: int, entangler: str
     commuting groups; each group is one circuit, with every orbital measured
     in the basis its terms need. A new simulator seed is drawn at every call,
     so repeated calls give independent shot noise.
+
+    noise_model: an Aer NoiseModel (e.g. qcmps_iontrap.ion_trap_noise_model()).
+    The circuits are then compiled to `noise_basis` (u and cx, so every cu
+    becomes 2 cx) because the noise is attached to gate names. None = the
+    noiseless simulator, as before.
     """
     from qiskit import transpile
     from qiskit_aer import AerSimulator
 
-    sim = AerSimulator()
+    sim = AerSimulator(noise_model=noise_model) if noise_model is not None else AerSimulator()
+
+    def compile_(qc):
+        if noise_model is None:
+            return transpile(qc, sim)
+        return transpile(qc, basis_gates=list(noise_basis), optimization_level=1)
+
     rng = np.random.default_rng(seed)
     theta = ParameterVector("t", n_orb * params_per_block(1 + n_aux, n_layers, entangler))
 
@@ -458,7 +322,7 @@ def make_sampled_energy_fn(n_orb: int, n_aux: int, n_layers: int, entangler: str
                     bases[i] = c
             terms.append((float(np.real(coeff)), [i for i, c in enumerate(chars) if c != "I"]))
         qc = build_sequential_circuit(n_orb, n_aux, n_layers, theta, entangler, bases)
-        groups.append((transpile(qc, sim), terms))
+        groups.append((compile_(qc), terms))
 
     def energy(x):
         bind = dict(zip(theta, x))
@@ -482,58 +346,31 @@ def make_sampled_energy_fn(n_orb: int, n_aux: int, n_layers: int, entangler: str
 # ----------------------------------------------------------------------------
 # Optimizers
 # ----------------------------------------------------------------------------
-def optimize(x0, energy, energy_and_grad=None, optimizer: str = "L_BFGS_B",
+def optimize(x0, energy, optimizer: str = "COBYLA",
              options: dict | None = None) -> dict:
     """
-    Minimize the energy from x0.
-    energy(x) -> float; energy_and_grad(x) -> (E, gradient), or None when no
-    gradient is available (sampled energies).
-    optimizer: "L_BFGS_B" (scipy, exact gradient; options: maxiter, ftol,
-    gtol, ...) or any class name of qiskit_algorithms.optimizers, built with
-    `options` as keyword arguments (e.g. {"maxiter": 2000} for COBYLA / SPSA).
-    Returns x, the energy of every evaluation ("history"), and what the
+    Minimize the energy from x0 with a gradient-free optimizer.
+    energy(x) -> float is a shot estimate, so it is noisy.
+    optimizer: class name of qiskit_algorithms.optimizers ("COBYLA", "SPSA",
+    "NELDER_MEAD", "POWELL", ...), built with `options` as keyword arguments
+    (e.g. {"maxiter": 500}). Optimizers that need gradients are refused.
+    Returns x, the energy of every evaluation ("history") and what the
     optimizer reports about convergence.
     """
-    options = dict(options or {})
+    from qiskit_algorithms import optimizers as qopt
+
+    opt = getattr(qopt, optimizer)(**dict(options or {}))
+    if opt.get_support_level()["gradient"] != qopt.OptimizerSupportLevel.ignored:
+        raise ValueError(f"{optimizer} uses gradients, which shots do not give; "
+                         "use COBYLA, SPSA, NELDER_MEAD or POWELL")
     history = []
-    cache = {}
 
     def energy_logged(x):
         e = energy(x)
         history.append(e)
         return e
 
-    def value_and_grad(x):                 # evaluates once per distinct x
-        key = np.asarray(x).tobytes()
-        if cache.get("key") != key:
-            e, g = energy_and_grad(x)
-            cache.update(key=key, e=e, g=g)
-            history.append(e)
-        return cache["e"], cache["g"]
-
-    if optimizer == "L_BFGS_B":
-        if energy_and_grad is None:
-            raise ValueError("L_BFGS_B needs the exact gradient: use energy_mode='exact' "
-                             "or a gradient-free optimizer (COBYLA, SPSA, NELDER_MEAD, POWELL)")
-        maxiter = options.pop("maxiter", 2000)
-        res = minimize(value_and_grad, x0, jac=True, method="L-BFGS-B",
-                       options={"maxiter": maxiter, "maxfun": 10 * maxiter, **options})
-        return {"x": res.x, "history": history, "n_iter": int(res.nit),
-                "converged": bool(res.success), "message": str(res.message)}
-
-    from qiskit_algorithms import optimizers as qopt
-    opt = getattr(qopt, optimizer)(**options)
-    uses_gradient = (opt.get_support_level()["gradient"]
-                     != qopt.OptimizerSupportLevel.ignored)
-    if uses_gradient:
-        if energy_and_grad is None:
-            raise ValueError(f"{optimizer} uses gradients, only available with "
-                             "energy_mode='exact'; use a gradient-free optimizer "
-                             "(COBYLA, SPSA, NELDER_MEAD, POWELL)")
-        res = opt.minimize(lambda x: value_and_grad(x)[0], x0,
-                           jac=lambda x: value_and_grad(x)[1])
-    else:
-        res = opt.minimize(energy_logged, x0)
+    res = opt.minimize(energy_logged, x0)
     return {"x": np.asarray(res.x), "history": history,
             "n_iter": None if res.nit is None else int(res.nit),
             "converged": None, "message": f"{optimizer}: {len(history)} evaluations"}
@@ -696,42 +533,52 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
                    hamiltonian: str = "tfim",
                    verbose: bool = True,
                    model_params: dict | None = None,
-                   optimizer: str = "L_BFGS_B",
+                   optimizer: str = "COBYLA",
                    optimizer_options: dict | None = None,
-                   energy_mode: str = "exact",
                    shots: int = 8192,
                    particle_penalty: float | None = None,
                    init: str = "random",
                    init_params=None,
-                   init_noise: float = 0.01) -> dict:
+                   init_noise: float = 0.01,
+                   noise_model=None,
+                   noise_basis=("u", "cx"),
+                   eval_repeats: int = 5) -> dict:
     """
-    Build the QCMPS ansatz for `n_orb` orbitals/sites, optimize it, and
-    compare against the exact ground-state energy.
+    Build the QCMPS ansatz for `n_orb` orbitals/sites, optimize it with shots,
+    and compare against the exact ground-state energy.
 
     hamiltonian: one of HAMILTONIANS (see hamiltonians_to_test.py). Molecules
     fix n_orb; fermi_hubbard needs an even n_orb. model_params override the
     model's defaults (MODEL_DEFAULTS); if not given, J and g are used as the
     TFIM coupling/field or the XXZ coupling/anisotropy, as before.
 
-    optimizer: "L_BFGS_B" (scipy + exact gradient, the default) or a
-    qiskit_algorithms optimizer name ("COBYLA", "SPSA", "NELDER_MEAD",
-    "POWELL", "ADAM", "SLSQP", ...). optimizer_options are its keyword
-    arguments; if not given, {"maxiter": maxiter}.
+    Energies: every energy is a shot estimate (`shots` shots per measurement
+    group) of the measure + reset circuit on qiskit-aer, so the optimizer is
+    gradient-free: optimizer = "COBYLA" (default), "SPSA", "NELDER_MEAD",
+    "POWELL", ... optimizer_options are its keyword arguments; if not given,
+    {"maxiter": maxiter}. Each evaluation runs one circuit per measurement
+    group, so thousands of evaluations are slow.
 
-    energy_mode: "exact" (statevector of the fresh-qubit circuit) or
-    "sampled" (the measure + reset circuit on qiskit-aer with `shots` shots,
-    gradient-free optimizers only). Both circuits give the same state, so the
-    final parameters are always also scored with the exact energy, which is
-    what "vqe_energy" and "error" report.
+    noise_model (default None = noiseless shots): an Aer NoiseModel, e.g.
+    qcmps_iontrap.ion_trap_noise_model(). The circuit is compiled to
+    noise_basis first (u, cx: every cu = 2 cx). The optimization and all the
+    reported energies then include the noise.
+
+    The final angles of every seed are evaluated `eval_repeats` independent
+    times; "vqe_energy" is the mean and "vqe_energy_stderr" its standard error
+    (shot noise). The seed with the lowest vqe_energy is kept. "error" is
+    vqe_energy - exact, so it contains the shot noise (and the noise-model
+    error if there is one). The exact ground energy comes from diagonalization
+    and is only the reference.
 
     Fermionic models: the energy optimized is <H + mu (N - N_e)^2> and the
     reference is the exact ground energy in the sector with N_e electrons
     (see get_model for particle_penalty = mu).
 
-    The optimization is repeated from `n_seeds` random starting points
-    (seeds seed, seed+1, ...) and the lowest exact energy is kept.
+    The optimization is repeated from `n_seeds` starting points (seeds seed,
+    seed+1, ...).
 
-    init (optional, default "random" = as before): where the optimization starts
+    init (optional, default "random"): where the optimization starts
       "random": random angles, scale 0.5 (one draw per seed)
       "dmrg"  : the circuit fitted to the best MPS with the same D (DMRG), see
                 qcmps_init.dmrg_initial_params
@@ -744,8 +591,8 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
     seed and the error vs. exact diagonalization, so you can loop over this
     and collect results (e.g. into a DataFrame) without touching global state.
     "product_energy" is only computed for the TFIM and is None otherwise.
-    "history" is the energy at every evaluation of the best seed (sampled
-    estimates in "sampled" mode).
+    "history" is the energy at every evaluation of the best seed. With a
+    noise_model the result also has the gate counts n_gates_2q / n_gates_1q.
     """
     if model_params is None:
         model_params = {"tfim": dict(J=J, g=g),
@@ -753,15 +600,10 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
     model = get_model(hamiltonian, n_orb, n_aux, model_params, particle_penalty)
     H_small, n_el = model["H_small"], model["n_electrons"]
     use_sector = n_el is not None and model["penalty"] > 0
-    exact = ground_energy(H_small, n_el if use_sector else None)
+    exact = ground_energy(H_small, n_el if use_sector else None)   # reference only
 
-    qc, theta = build_ansatz(n_orb, n_aux, n_layers, entangler)
-    n_params = len(theta)
-    # H acts on the orbital qubits only; the n_aux aux qubits are spectators
-    energy_and_grad = make_energy_and_grad_fn(qc, theta, H_small, n_spectator=n_aux)
+    n_params = n_orb * params_per_block(1 + n_aux, n_layers, entangler)
     options = optimizer_options if optimizer_options is not None else {"maxiter": maxiter}
-    if energy_mode not in ("exact", "sampled"):
-        raise ValueError(f"energy_mode must be 'exact' or 'sampled' (got {energy_mode!r})")
 
     init_info = {}
     if init == "dmrg" and init_params is None:
@@ -775,6 +617,17 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
     if init_params is not None and len(init_params) != n_params:
         raise ValueError(f"init_params has {len(init_params)} values, the circuit {n_params}")
 
+    def sampled_fn(H, s):
+        return make_sampled_energy_fn(n_orb, n_aux, n_layers, entangler, H, shots=shots,
+                                      seed=s, noise_model=noise_model,
+                                      noise_basis=noise_basis)
+
+    def measure(fn, x):
+        """Mean and standard error of eval_repeats independent shot estimates."""
+        vals = np.array([fn(x) for _ in range(max(1, eval_repeats))])
+        stderr = float(vals.std(ddof=1) / np.sqrt(len(vals))) if len(vals) > 1 else None
+        return float(vals.mean()), stderr
+
     runs = []
     for s in range(seed, seed + n_seeds):
         if init_params is None:
@@ -782,26 +635,24 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
         else:
             x0 = (np.asarray(init_params, dtype=float)
                   + np.random.default_rng(s).normal(scale=init_noise, size=n_params))
-        if energy_mode == "exact":
-            out = optimize(x0, energy_and_grad.energy, energy_and_grad, optimizer, options)
-        else:
-            sampled = make_sampled_energy_fn(n_orb, n_aux, n_layers, entangler,
-                                             H_small, shots=shots, seed=s)
-            out = optimize(x0, sampled, None, optimizer, options)
-        e_final = energy_and_grad.energy(out["x"])      # exact score of the result
-        runs.append((s, out, e_final, energy_and_grad.energy(x0)))
+        fn = sampled_fn(H_small, s)
+        out = optimize(x0, fn, optimizer, options)
+        e_final, e_stderr = measure(fn, out["x"])
+        runs.append((s, out, e_final, e_stderr, x0, fn))
 
-    best_seed, out, e_final, e_initial = min(runs, key=lambda r: r[2])
+    best_seed, out, e_final, e_stderr, x0_best, fn_best = min(runs, key=lambda r: r[2])
+    e_initial = float(fn_best(x0_best))
 
     extra = {}
     if n_el is not None:                         # physical energy and electron count
-        x = out["x"]
         H_plain = _build(hamiltonian, n_orb, n_orb, 0, model["params"])
-        N_op = number_operator(n_orb, n_orb)
-        extra["energy_without_penalty"] = make_energy_and_grad_fn(
-            qc, theta, H_plain, n_spectator=n_aux).energy(x)
-        extra["n_electrons_vqe"] = make_energy_and_grad_fn(
-            qc, theta, N_op, n_spectator=n_aux).energy(x)
+        extra["energy_without_penalty"] = measure(sampled_fn(H_plain, best_seed), out["x"])[0]
+        extra["n_electrons_vqe"] = measure(
+            sampled_fn(number_operator(n_orb, n_orb), best_seed), out["x"])[0]
+    if noise_model is not None:
+        from qcmps_iontrap import noisy_gate_counts
+        counts = noisy_gate_counts(n_orb, n_aux, n_layers, entangler, noise_basis)
+        extra.update(n_gates_2q=counts["n_2q"], n_gates_1q=counts["n_1q"])
 
     result = {
         "hamiltonian": hamiltonian,
@@ -812,14 +663,15 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
         "entangler": entangler,
         "optimizer": optimizer,
         "optimizer_options": options,
-        "energy_mode": energy_mode,
-        "shots": shots if energy_mode == "sampled" else None,
+        "shots": shots,
+        "noisy": noise_model is not None,
         "bond_dim": 2 ** n_aux,
-        "n_qubits": qc.num_qubits,
+        "n_qubits": n_orb + n_aux,
         "n_qubits_hardware": 1 + n_aux,
         "n_params": n_params,
         "initial_energy": e_initial,
         "vqe_energy": e_final,
+        "vqe_energy_stderr": e_stderr,
         "exact_energy": exact,
         "n_electrons": n_el,
         "particle_penalty": model["penalty"],
@@ -833,22 +685,24 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
         "n_evaluations": len(out["history"]),
         "message": out["message"],
         "seed": best_seed,
-        "seed_errors": [e - exact for _, _, e, _ in runs],
+        "seed_errors": [e - exact for _, _, e, _, _, _ in runs],
         "history": out["history"],
         "params": out["x"],
         **extra,
     }
 
     if verbose:
-        print(f"{hamiltonian}  {entangler}  {optimizer} ({energy_mode}, init {init})  N_orb={n_orb} "
+        print(f"{hamiltonian}  {entangler}  {optimizer} (shots={shots}"
+              f"{', noisy' if noise_model is not None else ''}, init {init})  N_orb={n_orb} "
               f"N_aux={n_aux} (D={result['bond_dim']}) N_layers={n_layers}  ->  "
-              f"qubits={result['n_qubits']} (hardware {1 + n_aux}), params={n_params}")
+              f"hardware qubits={1 + n_aux}, params={n_params}")
         if n_seeds > 1:
             print(f"  errors per seed: "
                   + "  ".join(f"{e:.1e}" for e in result["seed_errors"]))
             print(f"  best seed:      {best_seed}")
         print(f"  initial energy: {e_initial:.6f}")
-        print(f"  VQE energy:     {e_final:.6f}")
+        print(f"  VQE energy:     {e_final:.6f}"
+              + (f" +- {e_stderr:.1e}" if e_stderr is not None else ""))
         print(f"  exact energy:   {exact:.6f}"
               + (f"   ({n_el} electrons)" if use_sector else ""))
         if result["product_energy"] is not None:
@@ -857,12 +711,20 @@ def run_experiment(n_orb: int, n_aux: int, n_layers: int, entangler: str = "LU",
             print(f"  <H> = {extra['energy_without_penalty']:.6f},  "
                   f"<N> = {extra['n_electrons_vqe']:.4f}")
         print(f"  error:          {result['error']:.2e}")
-        print(f"  converged:      {result['converged']} after {result['n_iter']} "
-              f"iterations, {result['n_evaluations']} evaluations ({result['message']})")
+        if noise_model is not None:
+            print(f"  compiled to:    {extra['n_gates_2q']} two-qubit "
+                  f"+ {extra['n_gates_1q']} single-qubit gates")
+        print(f"  iterations:     {result['n_iter']}, "
+              f"{result['n_evaluations']} evaluations ({result['message']})")
 
     return result
 
 
 if __name__ == "__main__":
     # Quick test; the real sweeps are in qcmps_sweeps.py
-    run_experiment(n_orb=4, n_aux=1, n_layers=2, hamiltonian="tfim", n_seeds=2)
+    from qcmps_iontrap import ion_trap_noise_model
+
+    kwargs = {"n_orb": 7, "n_aux": 1, "n_layers": 1, "hamiltonian": "tfim",
+              "n_seeds": 1, "maxiter": 100, "shots": 2048}
+    run_experiment(**kwargs)                                        # no noise
+    run_experiment(**kwargs, noise_model=ion_trap_noise_model())    # ion-trap noise
