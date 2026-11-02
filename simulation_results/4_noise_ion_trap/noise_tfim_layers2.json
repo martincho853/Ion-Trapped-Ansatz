@@ -1,0 +1,615 @@
+{
+ "hamiltonian": "tfim",
+ "exact_energy": -9.837951447459387,
+ "shots": 8192,
+ "device": {
+  "p1": 2e-05,
+  "p2": 0.001,
+  "p_meas": 0.001,
+  "p_init": 4e-05,
+  "dephasing_linear": 0.0028,
+  "dephasing_quadratic": 0.043,
+  "coherent_to_incoherent": 2.0,
+  "t_gate": 0.0001,
+  "t_meas": 0.001
+ },
+ "rzz_per_cu": 1,
+ "hartree_fock_error": null,
+ "curves": [
+  {
+   "entangler": "LU",
+   "bond_dim": 2,
+   "n_layers": 2,
+   "n_qubits_hardware": 2,
+   "noiseless_error": 0.005084307699096513,
+   "points": [
+    {
+     "energy": -9.8505859375,
+     "energy_with_penalty": -9.8505859375,
+     "stderr": 0.03861147780227536,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.012634490040555946
+    },
+    {
+     "energy": -9.8115234375,
+     "energy_with_penalty": -9.8115234375,
+     "stderr": 0.03904823009048237,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.026428009959444054
+    },
+    {
+     "energy": -9.799072265625,
+     "energy_with_penalty": -9.799072265625,
+     "stderr": 0.03905643242785014,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.038879181834444054
+    },
+    {
+     "energy": -9.76416015625,
+     "energy_with_penalty": -9.76416015625,
+     "stderr": 0.03912001451133495,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.07379129120944405
+    },
+    {
+     "energy": -9.6162109375,
+     "energy_with_penalty": -9.6162109375,
+     "stderr": 0.039345359946025615,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 3,
+     "p2": 0.003,
+     "error": 0.22174050995944405
+    },
+    {
+     "energy": -9.172119140625,
+     "energy_with_penalty": -9.172119140625,
+     "stderr": 0.03998671930404685,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 10,
+     "p2": 0.01,
+     "error": 0.665832306834444
+    }
+   ]
+  },
+  {
+   "entangler": "LU",
+   "bond_dim": 4,
+   "n_layers": 2,
+   "n_qubits_hardware": 3,
+   "noiseless_error": 1.6289902546873236e-06,
+   "points": [
+    {
+     "energy": -9.88818359375,
+     "energy_with_penalty": -9.88818359375,
+     "stderr": 0.03932823415821307,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.050232146290555946
+    },
+    {
+     "energy": -9.8017578125,
+     "energy_with_penalty": -9.8017578125,
+     "stderr": 0.03927035092945326,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.036193634959444054
+    },
+    {
+     "energy": -9.77734375,
+     "energy_with_penalty": -9.77734375,
+     "stderr": 0.03935678020781676,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.060607697459444054
+    },
+    {
+     "energy": -9.701904296875,
+     "energy_with_penalty": -9.701904296875,
+     "stderr": 0.03946846979515753,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.13604715058444405
+    },
+    {
+     "energy": -9.48583984375,
+     "energy_with_penalty": -9.48583984375,
+     "stderr": 0.03999057365426099,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 3,
+     "p2": 0.003,
+     "error": 0.35211160370944405
+    },
+    {
+     "energy": -8.752685546875,
+     "energy_with_penalty": -8.752685546875,
+     "stderr": 0.041162797216045315,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 10,
+     "p2": 0.01,
+     "error": 1.085265900584444
+    }
+   ]
+  },
+  {
+   "entangler": "LU",
+   "bond_dim": 8,
+   "n_layers": 2,
+   "n_qubits_hardware": 4,
+   "noiseless_error": 2.6179022700745236e-06,
+   "points": [
+    {
+     "energy": -9.8564453125,
+     "energy_with_penalty": -9.8564453125,
+     "stderr": 0.03919349253911254,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.018493865040555946
+    },
+    {
+     "energy": -9.857177734375,
+     "energy_with_penalty": -9.857177734375,
+     "stderr": 0.03913146641942635,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": -0.019226286915555946
+    },
+    {
+     "energy": -9.81396484375,
+     "energy_with_penalty": -9.81396484375,
+     "stderr": 0.039198625946290463,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.023986603709444054
+    },
+    {
+     "energy": -9.701171875,
+     "energy_with_penalty": -9.701171875,
+     "stderr": 0.03961782894732336,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.13677957245944405
+    },
+    {
+     "energy": -9.386474609375,
+     "energy_with_penalty": -9.386474609375,
+     "stderr": 0.04025687048821405,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 3,
+     "p2": 0.003,
+     "error": 0.45147683808444405
+    },
+    {
+     "energy": -8.3505859375,
+     "energy_with_penalty": -8.3505859375,
+     "stderr": 0.04215678334689658,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 10,
+     "p2": 0.01,
+     "error": 1.487365509959444
+    }
+   ]
+  },
+  {
+   "entangler": "AU",
+   "bond_dim": 2,
+   "n_layers": 2,
+   "n_qubits_hardware": 2,
+   "noiseless_error": 0.005084307699071644,
+   "points": [
+    {
+     "energy": -9.8505859375,
+     "energy_with_penalty": -9.8505859375,
+     "stderr": 0.03861147780227536,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.012634490040612789
+    },
+    {
+     "energy": -9.8154296875,
+     "energy_with_penalty": -9.8154296875,
+     "stderr": 0.03893815063067442,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.02252175995938721
+    },
+    {
+     "energy": -9.792236328125,
+     "energy_with_penalty": -9.792236328125,
+     "stderr": 0.03898121032881858,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.04571511933438721
+    },
+    {
+     "energy": -9.714111328125,
+     "energy_with_penalty": -9.714111328125,
+     "stderr": 0.03910290399875762,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.12384011933438721
+    },
+    {
+     "energy": -9.517822265625,
+     "energy_with_penalty": -9.517822265625,
+     "stderr": 0.039418853625195996,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 3,
+     "p2": 0.003,
+     "error": 0.3201291818343872
+    },
+    {
+     "energy": -8.80224609375,
+     "energy_with_penalty": -8.80224609375,
+     "stderr": 0.04050639035275672,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "scale": 10,
+     "p2": 0.01,
+     "error": 1.0357053537093872
+    }
+   ]
+  },
+  {
+   "entangler": "AU",
+   "bond_dim": 4,
+   "n_layers": 2,
+   "n_qubits_hardware": 3,
+   "noiseless_error": 1.6304584651294363e-06,
+   "points": [
+    {
+     "energy": -9.88818359375,
+     "energy_with_penalty": -9.88818359375,
+     "stderr": 0.03932823415821307,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.05023214629061279
+    },
+    {
+     "energy": -9.890625,
+     "energy_with_penalty": -9.890625,
+     "stderr": 0.039100437815037005,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": -0.05267355254061279
+    },
+    {
+     "energy": -9.831298828125,
+     "energy_with_penalty": -9.831298828125,
+     "stderr": 0.03920097347547694,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.006652619334387211
+    },
+    {
+     "energy": -9.628173828125,
+     "energy_with_penalty": -9.628173828125,
+     "stderr": 0.039596708936898276,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.2097776193343872
+    },
+    {
+     "energy": -9.05126953125,
+     "energy_with_penalty": -9.05126953125,
+     "stderr": 0.04080269776566296,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 3,
+     "p2": 0.003,
+     "error": 0.7866819162093872
+    },
+    {
+     "energy": -7.326171875,
+     "energy_with_penalty": -7.326171875,
+     "stderr": 0.04303215219872595,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "scale": 10,
+     "p2": 0.01,
+     "error": 2.511779572459387
+    }
+   ]
+  },
+  {
+   "entangler": "AU",
+   "bond_dim": 8,
+   "n_layers": 2,
+   "n_qubits_hardware": 4,
+   "noiseless_error": 2.8598135060065033e-07,
+   "points": [
+    {
+     "energy": -9.857177734375,
+     "energy_with_penalty": -9.857177734375,
+     "stderr": 0.03918161550043828,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.01922628691561279
+    },
+    {
+     "energy": -9.720458984375,
+     "energy_with_penalty": -9.720458984375,
+     "stderr": 0.03953160294494308,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.11749246308438721
+    },
+    {
+     "energy": -9.6064453125,
+     "energy_with_penalty": -9.6064453125,
+     "stderr": 0.039959151784183605,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.2315061349593872
+    },
+    {
+     "energy": -9.19482421875,
+     "energy_with_penalty": -9.19482421875,
+     "stderr": 0.040908712986698535,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.6431272287093872
+    },
+    {
+     "energy": -8.126708984375,
+     "energy_with_penalty": -8.126708984375,
+     "stderr": 0.04330772186877447,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 3,
+     "p2": 0.003,
+     "error": 1.7112424630843872
+    },
+    {
+     "energy": -5.313720703125,
+     "energy_with_penalty": -5.313720703125,
+     "stderr": 0.04524485104902326,
+     "n_groups": 2,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "scale": 10,
+     "p2": 0.01,
+     "error": 4.524230744334387
+    }
+   ]
+  }
+ ],
+ "product_state_error": 0.43547366224185424
+}

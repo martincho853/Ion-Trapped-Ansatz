@@ -17,6 +17,7 @@ Each run folder has:
 | `2_dmrg_start_8_models/` | the same 8 | DMRG (`--init dmrg`) | 1 | 2–16 | 1–3 |
 | `3_molecules/` | h2_631g, h2o_631g (random and DMRG), h6 (DMRG only) | see file name | 3 (random), 1 (DMRG) | 2–16 (h6: 2–8) | 1–3 |
 | `comparisons/` | random vs DMRG figures (`compare_inits.py`): `compare_init_*` for the 8 models, `compare_molecules_*` for the molecules, and `compare_molecules_d_needed.png` (error vs D of the four molecules, DMRG start) | | | | |
+| `4_noise_ion_trap/` | tfim, h2, h2o_631g | saved DMRG-start parameters, not re-optimized, evaluated with `qcmps_noise.py` on a generic trapped-ion model: 8192 shots per group, measure + reset circuit, 1 rzz per controlled-U (`_2rzz` = 2, for tfim and h2); h2o and h2 also post-selected on the electron number | 1 | tfim, h2o 2-8; h2 2-4 | 2 |
 
 File names: `<type>_<model>_<LU|AU>_<optimizer>_exact[_init-dmrg]`.
 Without `_init-dmrg` = random start.
