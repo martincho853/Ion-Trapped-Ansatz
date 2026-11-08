@@ -1,0 +1,652 @@
+{
+ "hamiltonian": "heisenberg_xxz",
+ "exact_energy": -13.499730394751566,
+ "shots": 8192,
+ "seconds": 383.8397582489997,
+ "device": {
+  "p1": 2e-05,
+  "p2": 0.001,
+  "p_meas": 0.001,
+  "p_init": 4e-05,
+  "dephasing_linear": 0.0028,
+  "dephasing_quadratic": 0.043,
+  "coherent_to_incoherent": 2.0,
+  "t_gate": 0.0001,
+  "t_meas": 0.001
+ },
+ "rzz_per_cu": 1,
+ "hartree_fock_error": null,
+ "product_state_error": null,
+ "curves": [
+  {
+   "entangler": "LU",
+   "bond_dim": 2,
+   "n_layers": 2,
+   "n_qubits_hardware": 2,
+   "noiseless_error": 0.6847171072230172,
+   "points": [
+    {
+     "energy": -12.904296875,
+     "energy_with_penalty": -12.904296875,
+     "stderr": 0.03703067321399829,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 10.809975049924105,
+     "scale": 0,
+     "p2": 0.0,
+     "error": 0.5954335197515768
+    },
+    {
+     "energy": -12.807861328125,
+     "energy_with_penalty": -12.807861328125,
+     "stderr": 0.0370932573645091,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 10.499327313969843,
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.6918690666265768
+    },
+    {
+     "energy": -12.786376953125,
+     "energy_with_penalty": -12.786376953125,
+     "stderr": 0.03717935613817369,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 10.699223699048162,
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.7133534416265768
+    },
+    {
+     "energy": -12.706298828125,
+     "energy_with_penalty": -12.706298828125,
+     "stderr": 0.03745068107377256,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 10.692529167979956,
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.7934315666265768
+    },
+    {
+     "energy": -12.47119140625,
+     "energy_with_penalty": -12.47119140625,
+     "stderr": 0.03828701311486453,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 11.493971111951396,
+     "scale": 3,
+     "p2": 0.003,
+     "error": 1.0285389885015768
+    },
+    {
+     "energy": -11.649658203125,
+     "energy_with_penalty": -11.649658203125,
+     "stderr": 0.04085700310691776,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 16,
+      "ry": 41,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 11.493767425999977,
+     "scale": 10,
+     "p2": 0.01,
+     "error": 1.8500721916265768
+    }
+   ]
+  },
+  {
+   "entangler": "LU",
+   "bond_dim": 4,
+   "n_layers": 2,
+   "n_qubits_hardware": 3,
+   "noiseless_error": 0.03020608992119378,
+   "points": [
+    {
+     "energy": -13.535400390625,
+     "energy_with_penalty": -13.535400390625,
+     "stderr": 0.038030849235914974,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 10.878202025895007,
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.03566999587342323
+    },
+    {
+     "energy": -13.445068359375,
+     "energy_with_penalty": -13.445068359375,
+     "stderr": 0.03815790429839469,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 11.192577086971141,
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.05466203537657677
+    },
+    {
+     "energy": -13.40234375,
+     "energy_with_penalty": -13.40234375,
+     "stderr": 0.03833973532860312,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 10.892450119950809,
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.09738664475157677
+    },
+    {
+     "energy": -13.25830078125,
+     "energy_with_penalty": -13.25830078125,
+     "stderr": 0.03877390127782075,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 10.698648172081448,
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.24142961350157677
+    },
+    {
+     "energy": -12.842041015625,
+     "energy_with_penalty": -12.842041015625,
+     "stderr": 0.039966659440236224,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 10.989704441046342,
+     "scale": 3,
+     "p2": 0.003,
+     "error": 0.6576893791265768
+    },
+    {
+     "energy": -11.554443359375,
+     "energy_with_penalty": -11.554443359375,
+     "stderr": 0.043232281945498455,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 74,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 10.49587699805852,
+     "scale": 10,
+     "p2": 0.01,
+     "error": 1.9452870353765768
+    }
+   ]
+  },
+  {
+   "entangler": "LU",
+   "bond_dim": 8,
+   "n_layers": 2,
+   "n_qubits_hardware": 4,
+   "noiseless_error": 0.010371678850550126,
+   "points": [
+    {
+     "energy": -13.58056640625,
+     "energy_with_penalty": -13.58056640625,
+     "stderr": 0.03806810714353988,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 12.075084990006872,
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.08083601149842323
+    },
+    {
+     "energy": -13.462890625,
+     "energy_with_penalty": -13.462890625,
+     "stderr": 0.038472599124040566,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 12.099466876941733,
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.03683976975157677
+    },
+    {
+     "energy": -13.397216796875,
+     "energy_with_penalty": -13.397216796875,
+     "stderr": 0.03868294331185799,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 11.793649756000377,
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.10251359787657677
+    },
+    {
+     "energy": -13.219482421875,
+     "energy_with_penalty": -13.219482421875,
+     "stderr": 0.03915871128263737,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 11.994531081058085,
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.28024797287657677
+    },
+    {
+     "energy": -12.681884765625,
+     "energy_with_penalty": -12.681884765625,
+     "stderr": 0.04095345733984089,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 12.794837156077847,
+     "scale": 3,
+     "p2": 0.003,
+     "error": 0.8178456291265768
+    },
+    {
+     "energy": -11.0205078125,
+     "energy_with_penalty": -11.0205078125,
+     "stderr": 0.045517927511994426,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 48,
+      "ry": 107,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 12.801002519903705,
+     "scale": 10,
+     "p2": 0.01,
+     "error": 2.4792225822515768
+    }
+   ]
+  },
+  {
+   "entangler": "AU",
+   "bond_dim": 2,
+   "n_layers": 2,
+   "n_qubits_hardware": 2,
+   "noiseless_error": 0.6847171072231362,
+   "points": [
+    {
+     "energy": -12.89453125,
+     "energy_with_penalty": -12.89453125,
+     "stderr": 0.03702458326200544,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 10.570490567013621,
+     "scale": 0,
+     "p2": 0.0,
+     "error": 0.6051991447515661
+    },
+    {
+     "energy": -12.793701171875,
+     "energy_with_penalty": -12.793701171875,
+     "stderr": 0.03715871885824649,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 11.798182824044488,
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.7060292228765661
+    },
+    {
+     "energy": -12.75,
+     "energy_with_penalty": -12.75,
+     "stderr": 0.03729644655187378,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 11.397963561001234,
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.7497303947515661
+    },
+    {
+     "energy": -12.611572265625,
+     "energy_with_penalty": -12.611572265625,
+     "stderr": 0.03777702415895257,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 11.193792913923971,
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.8881581291265661
+    },
+    {
+     "energy": -12.244873046875,
+     "energy_with_penalty": -12.244873046875,
+     "stderr": 0.038953227355021276,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 10.657115776091814,
+     "scale": 3,
+     "p2": 0.003,
+     "error": 1.254857347876566
+    },
+    {
+     "energy": -11.025390625,
+     "energy_with_penalty": -11.025390625,
+     "stderr": 0.04212753166184331,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 32,
+      "ry": 73,
+      "measure": 8,
+      "reset": 9
+     },
+     "seconds": 12.13497830601409,
+     "scale": 10,
+     "p2": 0.01,
+     "error": 2.474339769751566
+    }
+   ]
+  },
+  {
+   "entangler": "AU",
+   "bond_dim": 4,
+   "n_layers": 2,
+   "n_qubits_hardware": 3,
+   "noiseless_error": 0.012523264972758241,
+   "points": [
+    {
+     "energy": -13.560302734375,
+     "energy_with_penalty": -13.560302734375,
+     "stderr": 0.03743074389122399,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 11.668448553071357,
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.06057233962343389
+    },
+    {
+     "energy": -13.39208984375,
+     "energy_with_penalty": -13.39208984375,
+     "stderr": 0.03838745116399014,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 7.598435665015131,
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.10764055100156611
+    },
+    {
+     "energy": -13.287109375,
+     "energy_with_penalty": -13.287109375,
+     "stderr": 0.038770566014862826,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 6.804540658020414,
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.2126210197515661
+    },
+    {
+     "energy": -12.958984375,
+     "energy_with_penalty": -12.958984375,
+     "stderr": 0.03990329808655617,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 8.089476500987075,
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.5407460197515661
+    },
+    {
+     "energy": -12.007568359375,
+     "energy_with_penalty": -12.007568359375,
+     "stderr": 0.042463485481948955,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 6.196609509992413,
+     "scale": 3,
+     "p2": 0.003,
+     "error": 1.492162035376566
+    },
+    {
+     "energy": -9.26318359375,
+     "energy_with_penalty": -9.26318359375,
+     "stderr": 0.04789661259266133,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 96,
+      "ry": 154,
+      "measure": 8,
+      "reset": 10
+     },
+     "seconds": 7.390779120032676,
+     "scale": 10,
+     "p2": 0.01,
+     "error": 4.236546801001566
+    }
+   ]
+  },
+  {
+   "entangler": "AU",
+   "bond_dim": 8,
+   "n_layers": 2,
+   "n_qubits_hardware": 4,
+   "noiseless_error": 9.032934994124275e-05,
+   "points": [
+    {
+     "energy": -13.5986328125,
+     "energy_with_penalty": -13.5986328125,
+     "stderr": 0.03833329284453543,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 13.661618142970838,
+     "scale": 0,
+     "p2": 0.0,
+     "error": -0.09890241774843389
+    },
+    {
+     "energy": -13.4208984375,
+     "energy_with_penalty": -13.4208984375,
+     "stderr": 0.03889171530131623,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 10.307458418887109,
+     "scale": 0.1,
+     "p2": 0.0001,
+     "error": 0.07883195725156611
+    },
+    {
+     "energy": -13.24169921875,
+     "energy_with_penalty": -13.24169921875,
+     "stderr": 0.03960505910613922,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 9.583309044013731,
+     "scale": 0.3,
+     "p2": 0.0003,
+     "error": 0.2580311760015661
+    },
+    {
+     "energy": -12.573974609375,
+     "energy_with_penalty": -12.573974609375,
+     "stderr": 0.041800379978682564,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 9.603834401001222,
+     "scale": 1,
+     "p2": 0.001,
+     "error": 0.9257557853765661
+    },
+    {
+     "energy": -10.858642578125,
+     "energy_with_penalty": -10.858642578125,
+     "stderr": 0.04609012879034576,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 9.991949575021863,
+     "scale": 3,
+     "p2": 0.003,
+     "error": 2.641087816626566
+    },
+    {
+     "energy": -6.4814453125,
+     "energy_with_penalty": -6.4814453125,
+     "stderr": 0.05157784686603839,
+     "n_groups": 3,
+     "gates": {
+      "rzz": 192,
+      "ry": 267,
+      "measure": 8,
+      "reset": 11
+     },
+     "seconds": 10.297866706969216,
+     "scale": 10,
+     "p2": 0.01,
+     "error": 7.018285082251566
+    }
+   ]
+  }
+ ]
+}

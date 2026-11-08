@@ -46,6 +46,8 @@ from qiskit.synthesis import OneQubitEulerDecomposer
 from qiskit_aer import AerSimulator
 from qiskit_aer.noise import NoiseModel, ReadoutError, depolarizing_error, pauli_error
 from scipy.linalg import schur
+import time
+
 
 from hamiltonians_to_test import MOLECULES
 from qcmps_core import _pauli_chars, build_ansatz, build_sequential_circuit, get_model, optimize
@@ -362,6 +364,7 @@ def hartree_fock_energy(name, n_orb):
 def run(args):
     """Evaluate (and optionally re-optimize) every (entangler, D) at every noise strength."""
     os.makedirs(args.out_dir, exist_ok=True)
+    t_run = time.perf_counter()
     curves = []
     reference = None
     for entangler in args.entanglers:
@@ -384,23 +387,29 @@ def run(args):
                         shots, seed, args.device, flips, args.rzz_per_cu)
 
                 final = energy_fn(args.shots, args.seed)
+                t0 = time.perf_counter()
                 e = final(r["params"])
+                e["seconds"] = time.perf_counter() - t0
                 e.update(scale=scale, p2=scale * {**ION_TRAP, **(args.device or {})}["p2"],
                          error=e["energy"] - reference)
                 points.append(e)
                 print(f"{entangler} D={D} scale={scale:g}: error {e['error']:+.3e} "
-                      f"+- {e['stderr']:.1e}, {e['gates']['rzz']} rzz", flush=True)
+                      f"+- {e['stderr']:.1e}, {e['gates']['rzz']} rzz, "
+                      f"{e['seconds']:.1f} s", flush=True)
                 if "post" in e:
                     e["post"]["error"] = e["post"]["energy"] - reference
                     print(f"  post-selected: error {e['post']['error']:+.3e} "
                           f"+- {e['post']['stderr']:.1e}, kept "
                           f"{e['post']['kept_fraction']:.1%} of the shots", flush=True)
                 if args.reoptimize and scale > 0:
+                    t0 = time.perf_counter()
                     o = reoptimize(energy_fn(args.opt_shots, args.seed + 1), final, r["params"],
                                    args.optimizer, args.maxiter, args.eval_repeats)
+                    o["seconds"] = time.perf_counter() - t0
                     o["error"] = o["energy"] - reference
                     e["reoptimized"] = o
-                    print(f"  re-optimized ({o['n_evaluations']} evaluations): error "
+                    print(f"  re-optimized ({o['n_evaluations']} evaluations, "
+                          f"{o['seconds'] / 60:.1f} min): error "
                           f"{o['error']:+.3e} +- {o['stderr']:.1e}", flush=True)
             curves.append({"entangler": entangler, "bond_dim": D, "n_layers": args.layers,
                            "n_qubits_hardware": r["n_aux"] + 1, "noiseless_error": r["error"],
@@ -409,9 +418,9 @@ def run(args):
         raise SystemExit("no saved results match; nothing to do")
     n_orb = next(r["n_orb"] for r in grid)
     out = {"hamiltonian": args.hamiltonian, "exact_energy": reference, "shots": args.shots,
-           "device": {**ION_TRAP, **(args.device or {})}, "rzz_per_cu": args.rzz_per_cu,
-           "hartree_fock_error": (lambda e: None if e is None else e - reference)(
-               hartree_fock_energy(args.hamiltonian, n_orb)),
+           "seconds": time.perf_counter() - t_run, "device": {**ION_TRAP, **(args.device or {})}, 
+           "rzz_per_cu": args.rzz_per_cu, "hartree_fock_error": (lambda e: None if e is None else e - reference)(
+            hartree_fock_energy(args.hamiltonian, n_orb)),
            "product_state_error": None if grid[0].get("product_energy") is None
            else grid[0]["product_energy"] - reference, "curves": curves}
     name = (f"noise_{args.hamiltonian}_layers{args.layers}"
@@ -424,6 +433,15 @@ def run(args):
     if any("post" in p for c in curves for p in c["points"]):
         plot(out, os.path.join(args.out_dir, name + "_postselected.png"), post=True)
 
+def _duration(seconds):
+    """Short readable duration: 42 s, 3.5 min, 2.1 h."""
+    if seconds is None:
+        return "?"
+    if seconds < 60:
+        return f"{seconds:.0f} s"
+    if seconds < 3600:
+        return f"{seconds / 60:.1f} min"
+    return f"{seconds / 3600:.1f} h"
 
 def plot(data, path, post=False):
     """
@@ -466,8 +484,8 @@ def plot(data, path, post=False):
     ax.set_xscale("log")
     _style(ax, "two-qubit gate error p2 (other errors scaled with it)",
            f"|energy error| ({'Ha' if data['hamiltonian'] in MOLECULES else 'J'})",
-           f"{data['hamiltonian']}: QCMPS on a generic trapped-ion device "
-           f"({data['shots']} shots per group)"
+            f"{data['hamiltonian']}: QCMPS on a generic trapped-ion device "
+           f"({data['shots']} shots per group, total {_duration(data.get('seconds'))})"
            + ("\npost-selected on the electron number (faint: without post-selection)"
               if post else ""))
     ax.set_xticks([x_zero, *nonzero], ["0", *[f"{p:g}" for p in nonzero]])

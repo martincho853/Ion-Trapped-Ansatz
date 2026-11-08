@@ -67,4 +67,13 @@ run noise_h4_layers3                  --hamiltonian h4 --results-dir $SMALL --en
 run noise_h4_layers2_2rzz             --hamiltonian h4 --results-dir $SMALL --bond-dims 2 4 8 --layers 2 --rzz-per-cu 2
 run noise_h4_layers2_reopt            --hamiltonian h4 --results-dir $SMALL $REOPT
 
+# 5. H6: 68 groups, strong correlation
+run noise_h6_layers2                  --hamiltonian h6 --results-dir $SMALL --bond-dims 2 4 8 --layers 2
+run noise_h6_layers1                  --hamiltonian h6 --results-dir $SMALL --entanglers AU --bond-dims 2 4 8 --layers 1
+run noise_h6_layers3                  --hamiltonian h6 --results-dir $SMALL --entanglers LU --bond-dims 4 8 16 --layers 3
+run noise_h6_layers2_2rzz             --hamiltonian h6 --results-dir $SMALL --bond-dims 2 4 8 --layers 2 --rzz-per-cu 2
+run noise_h6_layers2_reopt            --hamiltonian h6 --results-dir $SMALL $REOPT
+
+
+
 echo "=== finished: $failed failed: $(date)"
