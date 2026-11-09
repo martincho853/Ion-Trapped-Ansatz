@@ -1,0 +1,96 @@
+{
+ "hamiltonian": "h2o_631g",
+ "exact_energy": -75.98510790401718,
+ "shots": 8192,
+ "seconds": 69.72732347500005,
+ "device": {
+  "t1": 0.0004,
+  "t2": 0.00012,
+  "f_1q": 0.9995,
+  "f_cz": 0.995,
+  "f_move": 0.995,
+  "p_meas_01": 0.02,
+  "p_meas_10": 0.04,
+  "p_reset": 0.01,
+  "t_1q": 4e-08,
+  "t_cz": 8e-08,
+  "t_move": 6e-08,
+  "t_meas": 1.5e-06,
+  "t_reset": 1e-06
+ },
+ "effective_cz_fidelity": 0.985074875,
+ "hartree_fock_error": 0.0011103343951646139,
+ "product_state_error": null,
+ "curves": [
+  {
+   "entangler": "LU",
+   "bond_dim": 2,
+   "n_layers": 2,
+   "n_qubits_hardware": 2,
+   "noiseless_error": 0.0005161028959292935,
+   "points": [
+    {
+     "energy": -75.65649195371412,
+     "energy_with_penalty": -74.02343531308907,
+     "stderr": 0.004743622004840517,
+     "n_groups": 21,
+     "gates": {
+      "cz": 32,
+      "move": 64,
+      "ry": 57,
+      "measure": 8,
+      "reset": 9
+     },
+     "post": {
+      "energy": -75.67644489290605,
+      "stderr": 0.004460874442415678,
+      "kept_fraction": 0.9721505301339286,
+      "kept_fraction_all_z": 0.533447265625,
+      "n_groups_all_z": 1,
+      "n_groups_unfiltered": 0,
+      "error": 0.30866301111113614
+     },
+     "seconds": 14.502561806999438,
+     "scale": 1.0,
+     "p2": 0.014925124999999984,
+     "error": 0.32861595030306034
+    }
+   ]
+  },
+  {
+   "entangler": "LU",
+   "bond_dim": 8,
+   "n_layers": 2,
+   "n_qubits_hardware": 4,
+   "noiseless_error": 0.0001660282208888475,
+   "points": [
+    {
+     "energy": -75.2500791374503,
+     "energy_with_penalty": -69.85432718432524,
+     "stderr": 0.007095917835144591,
+     "n_groups": 21,
+     "gates": {
+      "cz": 96,
+      "move": 192,
+      "ry": 155,
+      "measure": 8,
+      "reset": 11
+     },
+     "post": {
+      "energy": -75.59142306509216,
+      "stderr": 0.006073981286194732,
+      "kept_fraction": 0.9124755859375,
+      "kept_fraction_all_z": 0.3114013671875,
+      "n_groups_all_z": 1,
+      "n_groups_unfiltered": 0,
+      "error": 0.3936848389250258
+     },
+     "seconds": 51.680967766999856,
+     "scale": 1.0,
+     "p2": 0.014925124999999984,
+     "error": 0.7350287665668844
+    }
+   ]
+  }
+ ]
+}
