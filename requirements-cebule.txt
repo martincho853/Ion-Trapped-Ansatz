@@ -1,0 +1,5 @@
+# Extra packages to submit TN-VQE runs to MQS Cebule (qcmps_cebule.py submit/fetch).
+# mqsdk is not on PyPI; it is installed from MQS's GitLab.
+-r requirements.txt
+mqsdk @ git+https://gitlab.com/mqsdk/python-sdk.git
+python-dotenv

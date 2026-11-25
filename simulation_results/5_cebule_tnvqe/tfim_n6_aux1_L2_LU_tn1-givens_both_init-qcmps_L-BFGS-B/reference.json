@@ -1,0 +1,32 @@
+{
+ "hamiltonian": "tfim",
+ "model_params": {
+  "J": 1.0,
+  "g": 1.0
+ },
+ "n_orb": 6,
+ "n_aux": 1,
+ "n_layers": 2,
+ "entangler": "LU",
+ "bond_dim": 2,
+ "n_qubits": 7,
+ "n_layers_tn": 1,
+ "tn_ansatz": "givens",
+ "optimization_mode": "both",
+ "init": "qcmps",
+ "seed": 0,
+ "n_phi": 144,
+ "n_theta": 9,
+ "energy_offset": 0.0,
+ "exact_energy": -7.296229810558761,
+ "qcmps_energy": -7.294315852181784,
+ "energy_at_phi_init": -7.294315852181784,
+ "expected_first_cost": -7.294316213737529,
+ "aux_terms": [
+  "Z0"
+ ],
+ "aux_weight": 1e-06,
+ "opt_method": "L-BFGS-B",
+ "opt_options": {},
+ "qasm_sha256": "307f5008d1c001660c57063195e0639f9b52f9dfd7999e4e6db606d0e33cf19f"
+}
