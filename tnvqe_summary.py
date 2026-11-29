@@ -270,6 +270,155 @@ def plot_circuits(runs):
     _save(fig, "tnvqe_circuits_per_evaluation.png")
 
 
+# one fixed colour per system, the same as in the noise figures (noise_summary.py)
+SYSTEM_COLORS = dict(zip(NAMES, SERIES))
+
+
+def _local_sweep_error(hamiltonian, bond_dim, n_layers=2, entangler="LU"):
+    """QCMPS alone after our local noiseless VQE (L-BFGS-B, DMRG start), from the sweeps."""
+    import glob
+    paths = glob.glob(f"simulation_results/[23]_*/results/sweep_{hamiltonian}_{entangler}"
+                      "_L_BFGS_B_exact_init-dmrg.json")
+    if not paths:
+        return None
+    for r in json.load(open(paths[0]))["grid"]:
+        if r["bond_dim"] == bond_dim and r["n_layers"] == n_layers:
+            return r["vqe_energy"] - r["exact_energy"]
+    return None
+
+
+# label placement (points) for the crowded corners of plot_where_it_helps
+LABEL_OFFSETS = {("h2_631g", 2): (-10, -3, "right"), ("h2", 2): (8, -11, "left"), ("h2", 1): (8, -11, "left"), ("heisenberg_xxz", 2): (-10, 4, "right"),
+                 ("fermi_hubbard", 2): (0, 10, "center"), ("fermi_hubbard", 4): (-10, -10, "right")}
+
+
+def plot_where_it_helps(runs):
+    """Error before (QCMPS alone, DMRG start) vs after the TN-VQE (best noiseless run), per system."""
+    systems = [("h2o_631g", 2), ("h2_631g", 2), ("h2", 1), ("h4", 2), ("tfim", 2),
+               ("heisenberg_xxz", 2), ("fermi_hubbard", 2)]
+    clean = _noiseless(runs)
+    fig, ax = plt.subplots(figsize=(6.4, 5.6), facecolor=SURFACE)
+    ax.set_facecolor(SURFACE)
+    lo, hi = 3e-4, 2.5
+    ax.plot([lo, hi], [lo, hi], color=INK_MUTED, lw=1, ls="--", zorder=1)
+    ax.text(1.2e-3, 1.75e-3, "no change", rotation=45, color=INK_MUTED, fontsize=8,
+            ha="center", va="center")
+    for h, L in systems:
+        for D, marker, filled in ((2, "o", True), (4, "o", False)):
+            rs = [r for r in _find(clean, hamiltonian=h, init="dmrg", entangler="LU", bond_dim=D,
+                                   n_layers=L, measurement_method="pauli")
+                  if r["mode"] in ("network", "both") and (h != "tfim" or r["n_orb"] == 8)]
+            if not rs:
+                continue
+            x, y = rs[0]["start_error"], min(r["min_error"] for r in rs)
+            color = SYSTEM_COLORS[h]
+            ax.plot(x, y, marker, ms=10, color=color if filled else SURFACE, mec=color,
+                    mew=2, zorder=3)
+            label = NAMES[h] + (" (1 layer)" if L == 1 else "") + (" (8 sites)" if h == "tfim" else "")
+            if D == 4:
+                label = f"{NAMES[h]}, D = 4"
+            dx, dy, ha = LABEL_OFFSETS.get((h, D), (8, 6, "left"))
+            ax.annotate(label, (x, y), xytext=(dx, dy), ha=ha,
+                        textcoords="offset points", fontsize=7.5, color=INK)
+    ax.set_xscale("log")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    _style(ax, "QCMPS alone, DMRG start (energy error, Ha)",
+           "after TN-VQE, best run (energy error, Ha)",
+           "Where the network lowered the error (noiseless, LU)")
+    ax.legend(handles=[
+        Line2D([], [], marker="o", ls="", ms=9, color=INK_MUTED, label="D = 2"),
+        Line2D([], [], marker="o", ls="", ms=9, mfc=SURFACE, mec=INK_MUTED, mew=2,
+               label="D = 4 (network only)")], frameon=False, fontsize=8, loc="upper left",
+        labelcolor=INK)
+    _save(fig, "tnvqe_where_it_helps.png")
+
+
+def plot_vs_bond_dimension(runs):
+    """Fermi-Hubbard and Heisenberg: adding the network at D = 2 vs a larger QCMPS (D = 4)."""
+    clean = _noiseless(runs)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8), facecolor=SURFACE)
+    for ax, h in zip(axes, ("fermi_hubbard", "heisenberg_xxz")):
+        ax.set_facecolor(SURFACE)
+        base = dict(hamiltonian=h, init="dmrg", entangler="LU", n_layers=2,
+                    measurement_method="pauli")
+        def best(D, mode):
+            rs = [r for r in _find(clean, bond_dim=D, mode=mode, **base)
+                  if r["max_iterations"] in (2040, 10, 120)]
+            return min(r["min_error"] for r in rs) if rs else None
+        net2 = _find(clean, bond_dim=2, mode="network", **base)
+        net4 = _find(clean, bond_dim=4, mode="network", **base)
+        rows = [("D = 2, QCMPS alone (DMRG start)", net2[0]["start_error"] if net2 else None, C_START),
+                ("D = 2 + network only", best(2, "network"), C_NETWORK),
+                ("D = 2 + network and circuit (both)", best(2, "both"), C_BOTH),
+                ("D = 4, QCMPS alone (DMRG start)", net4[0]["start_error"] if net4 else None, C_START),
+                ("D = 4, QCMPS alone after local VQE*", _local_sweep_error(h, 4), C_CIRCUIT),
+                ("D = 4 + network only", best(4, "network"), C_NETWORK)]
+        rows = [r for r in rows if r[1] is not None]
+        ys = np.arange(len(rows))[::-1]
+        for y, (name, val, color) in zip(ys, rows):
+            ax.hlines(y, 0, val, color=GRID, lw=2, zorder=1)
+            ax.plot(val, y, "o", ms=9, color=color, mec=SURFACE, mew=1.5, zorder=3)
+            ax.text(val, y + 0.28, f"{val:.3g}", ha="center", fontsize=7.5, color=INK)
+        ax.set_yticks(ys)
+        ax.set_yticklabels([r[0] for r in rows], fontsize=8, color=INK_MUTED)
+        _style(ax, "energy error (Ha)", "", NAMES[h], logy=False)
+        ax.set_xlim(0, max(r[1] for r in rows) * 1.12)
+        ax.grid(False, axis="y")
+    fig.text(0.01, -0.04, "* our local noiseless VQE (L-BFGS-B, exact gradient), not a Cebule run. "
+             "Cebule runs: 2040 evaluations (both), ExcitationSolve or COBYLA (network only).",
+             fontsize=7.5, color=INK_MUTED)
+    fig.tight_layout()
+    _save(fig, "tnvqe_vs_bond_dimension.png")
+
+
+def plot_error_vs_circuits(runs):
+    """H2 / 6-31G, random start: best error vs circuits measured so far, VQE vs TN-VQE."""
+    clean = _noiseless(runs)
+    fig, ax = plt.subplots(figsize=(8, 4.4), facecolor=SURFACE)
+    ax.set_facecolor(SURFACE)
+    for seed, ls in ((0, "-"), (1, "--")):
+        for r in _find(clean, hamiltonian="h2_631g", init="random", seed=seed, entangler="LU"):
+            if r["mode"] == "both" and r["_circuits"] is not None:
+                x = np.cumsum(r["_circuits"])
+                ax.plot(x, _best_so_far(r), color=C_BOTH, ls=ls, lw=2,
+                        label=f"TN-VQE (both), seed {seed}")
+            elif r["mode"] == "circuit":
+                # circuit mode keeps the network at the identity, so H' = H and every
+                # evaluation measures the h_terms terms of H (Cebule does not record it here)
+                x = np.arange(1, len(r["_cost"]) + 1) * r["h_terms"]
+                ax.plot(x, _best_so_far(r), color=C_CIRCUIT, ls=ls, lw=2,
+                        label=f"VQE (circuit only), seed {seed}")
+    ax.set_xscale("log")
+    _style(ax, "circuits measured so far (pauli measurement)", "energy error (Ha), best so far",
+           "H2 / 6-31G, LU, random start: error vs measurement cost")
+    ax.legend(frameon=False, fontsize=8, labelcolor=INK)
+    fig.text(0.01, -0.06, "VQE: 185 circuits per evaluation (the terms of H; Cebule does not record "
+             "circuit counts in circuit mode). TN-VQE: counts recorded by Cebule.",
+             fontsize=7.5, color=INK_MUTED)
+    _save(fig, "tnvqe_error_vs_circuits.png")
+
+
+def plot_measurement_growth(runs):
+    """Circuits per evaluation divided by the terms of H, during each both-mode run (DMRG start)."""
+    clean = _noiseless(runs)
+    fig, ax = plt.subplots(figsize=(8, 4.4), facecolor=SURFACE)
+    ax.set_facecolor(SURFACE)
+    for h in ("h2o_631g", "h2_631g", "heisenberg_xxz", "fermi_hubbard"):
+        rs = [r for r in _find(clean, hamiltonian=h, init="dmrg", mode="both", entangler="LU",
+                               bond_dim=2, measurement_method="pauli")
+              if r["max_iterations"] == 2040 and r["_circuits"] is not None]
+        for r in rs:
+            ratio = r["_circuits"] / r["h_terms"]
+            ax.plot(ratio, color=SYSTEM_COLORS[h], lw=1.8,
+                    label=f"{NAMES[h]} ({r['h_terms']} terms in H)")
+    _style(ax, "cost evaluations", "circuits per evaluation / terms of H",
+           "TN-VQE (both): measurement cost during the optimisation (pauli)", logy=False)
+    ax.axhline(1, color=INK_MUTED, lw=1, ls="--")
+    ax.legend(frameon=False, fontsize=8, labelcolor=INK)
+    _save(fig, "tnvqe_measurement_growth.png")
+
+
 if __name__ == "__main__":
     runs = collect()
     write_csv(runs, OUT_DIR / "summary_runs.csv")
@@ -277,3 +426,7 @@ if __name__ == "__main__":
     plot_convergence(runs)
     plot_noise(runs)
     plot_circuits(runs)
+    plot_where_it_helps(runs)
+    plot_vs_bond_dimension(runs)
+    plot_error_vs_circuits(runs)
+    plot_measurement_growth(runs)
