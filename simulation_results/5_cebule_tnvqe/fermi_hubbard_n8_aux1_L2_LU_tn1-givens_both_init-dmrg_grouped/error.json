@@ -1,0 +1,5 @@
+{
+ "status": "error",
+ "error_message": "Task container exited with code 1. Last log lines:\n2026-11-28 12:50:27,633 - INFO - Starting task runner\n2026-11-28 12:50:27,633 - INFO - Start processing task 6b0acdff8684bbb8ad31f8a3\n2026-11-28 12:50:27,759 - INFO - Running task 6b0acdff8684bbb8ad31f8a3\nWorker process started with PID: 18\nWorker process completed successfully\n2026-11-28 14:02:43,385 - WARNING - POST https://cebule-api.mqs.dk/api/compute/task/results failed (('Connection aborted.', TimeoutError('The write operation timed out'))), retry 1 in 2s\n2026-11-28 14:02:58,800 - WARNING - POST https://cebule-api.mqs.dk/api/compute/task/results failed (('Connection aborted.', TimeoutError('The write operation timed out'))), retry 2 in 4s\n2026-11-28 14:03:16,471 - WARNING - POST https://cebule-api.mqs.dk/api/compute/task/results failed (('Connection aborted.', TimeoutError('The write operation timed out'))), retry 3 in 8s\n2026-11-28 14:03:38,048 - WARNING - POST https://cebule-api.mqs.dk/api/compute/task/results failed (('Connection aborted.', TimeoutError('The write operation timed out'))), retry 4 in 16s",
+ "checked": "2026-11-28 15:07"
+}

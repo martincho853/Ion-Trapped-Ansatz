@@ -1,1 +1,5 @@
 .env
+
+# full Cebule results stay local; git holds result.json.gz (files reach ~120 MB)
+simulation_results/5_cebule_tnvqe/*/result.json
+__pycache__/

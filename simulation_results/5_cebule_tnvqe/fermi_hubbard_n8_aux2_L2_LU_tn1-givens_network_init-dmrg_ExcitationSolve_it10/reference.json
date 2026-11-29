@@ -1,0 +1,39 @@
+{
+ "hamiltonian": "fermi_hubbard",
+ "model_params": {
+  "t": 1.0,
+  "U": 4.0
+ },
+ "n_orb": 8,
+ "n_aux": 2,
+ "n_layers": 2,
+ "entangler": "LU",
+ "bond_dim": 4,
+ "n_qubits": 10,
+ "n_layers_tn": 1,
+ "tn_ansatz": "givens",
+ "optimization_mode": "network",
+ "init": "dmrg",
+ "seed": 0,
+ "n_phi": 312,
+ "n_theta": 14,
+ "energy_offset": 4.0,
+ "exact_energy": -5.953145308684553,
+ "qcmps_energy": null,
+ "energy_at_phi_init": -5.035713442043586,
+ "expected_first_cost": -9.03571145694666,
+ "aux_terms": [
+  "Z0",
+  "Z1"
+ ],
+ "aux_weight": 1e-06,
+ "opt_method": "ExcitationSolve",
+ "opt_options": {},
+ "backend": "default.qubit",
+ "n_shots": null,
+ "measurement_method": "pauli",
+ "n_iterations": 10,
+ "n_iterations_default": 140,
+ "tag": null,
+ "qasm_sha256": "bdbfdde0d17b839cffb661673a8a0193dfd5775aa69ae0ae253c30a9f2db3e12"
+}

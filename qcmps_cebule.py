@@ -43,6 +43,7 @@ notebook) in the environment or in a .env file next to this script.
 
 import argparse
 import hashlib
+import gzip
 import json
 import os
 import pathlib
@@ -169,7 +170,7 @@ def build_run(hamiltonian: str, n_orb: int, n_aux: int, n_layers: int, n_layers_
               opt_options: dict | None = None, backend: str = "default.qubit",
               n_shots: int | None = None, measurement_method: str = "pauli",
               conv_tol: float = 1e-6, model_params: dict | None = None,
-              particle_penalty: float | None = None, n_seeds: int = 3):
+              particle_penalty: float | None = None, n_seeds: int = 3, tag: str | None = None):
     """
     Returns (payload, reference, qasm). payload = the TN_QC_OPT input
     (key spelling of the notebook), reference = what to compare against.
@@ -265,6 +266,8 @@ def build_run(hamiltonian: str, n_orb: int, n_aux: int, n_layers: int, n_layers_
         "expected_first_cost": f.energy(phi) - offset + pad_energy(phi),
         "aux_terms": [f"Z{q}" for q in padded], "aux_weight": AUX_WEIGHT,
         "opt_method": opt_method, "opt_options": opt_options or {},
+        "backend": backend, "n_shots": n_shots, "measurement_method": measurement_method,
+        "n_iterations": n_iterations, "n_iterations_default": 10 * varied, "tag": tag,
         "qasm_sha256": hashlib.sha256(qasm.encode()).hexdigest(),
     }
     return payload, reference, qasm
@@ -278,12 +281,28 @@ def run_name(ref) -> str:
         name += f"_{ref['opt_method']}"
     if ref.get("opt_options"):
         name += "_" + "_".join(f"{k}{v}" for k, v in sorted(ref["opt_options"].items()))
+    if ref.get("backend", "default.qubit") != "default.qubit":
+        name += f"_{ref['backend']}"
+    if ref.get("n_shots"):
+        name += f"_shots{ref['n_shots']}"
+    # the settings below were added to the name later (2026-11-28): older run
+    # folders do not carry them, even when their values differ from the default
+    if ref.get("measurement_method", "pauli") != "pauli":
+        name += f"_{ref['measurement_method']}"
+    if ref.get("init") != "dmrg" and ref.get("seed", 0) != 0:
+        name += f"_seed{ref['seed']}"
+    if "n_iterations" in ref and ref["n_iterations"] != ref.get("n_iterations_default"):
+        name += f"_it{ref['n_iterations']}"
+    if ref.get("tag"):
+        name += f"_{ref['tag']}"
     return name
 
 
 def write_run(payload, reference, qasm, out_dir=OUT_DIR) -> pathlib.Path:
     d = pathlib.Path(out_dir) / run_name(reference)
-    d.mkdir(parents=True, exist_ok=True)
+    if d.exists():                      # never overwrite a run that may hold results
+        raise SystemExit(f"{d} exists already; change a setting or move it first")
+    d.mkdir(parents=True)
     (d / "input.json").write_text(json.dumps(payload, indent=1))
     (d / "reference.json").write_text(json.dumps(reference, indent=1))
     (d / "ansatz.qasm").write_text(qasm)
@@ -309,15 +328,20 @@ def _session():
     return mqsdk.Cebule(email, password)
 
 
-def submit(run_dir, wait: bool = False):
+def submit(run_dir, wait: bool = False, notify_minutes: int | None = None):
     from mqsdk.core.cebule import TaskType
     run_dir = pathlib.Path(run_dir)
     payload = json.loads((run_dir / "input.json").read_text())
     session = _session()
+    # notify_minutes: Cebule's notification_minutes_threshold, "minutes before
+    # expected completion when a notification should be sent" (mqsdk docstring)
+    extra = {} if notify_minutes is None else {"notification_minutes_threshold": notify_minutes}
     task = session.cebule.create_task(run_dir.name, TaskType.TN_QC_OPT, json.dumps(payload),
-                                      max_processors=1)
-    (run_dir / "task.json").write_text(json.dumps(
-        {"task_id": str(task.id), "submitted": time.strftime("%Y-%m-%d %H:%M:%S")}, indent=1))
+                                      max_processors=1, **extra)
+    info = {"task_id": str(task.id), "submitted": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if notify_minutes is not None:
+        info["notification_minutes_threshold"] = notify_minutes
+    (run_dir / "task.json").write_text(json.dumps(info, indent=1))
     print(f"submitted {run_dir.name}: task {task.id}")
     if wait:
         session.cebule.wait_for_result(task.id, "result")
@@ -329,14 +353,27 @@ def fetch(run_dir, session=None):
     task_id = json.loads((run_dir / "task.json").read_text())["task_id"]
     session = session or _session()
     result = session.cebule.get_result(task_id, "result")
-    (run_dir / "result.json").write_text(json.dumps(result, indent=1, default=str))
+    text = json.dumps(result, indent=1, default=str)
+    (run_dir / "result.json").write_text(text)
+    # compressed copy for git (results reach ~120 MB; GitHub refuses files over 100 MB)
+    with gzip.open(run_dir / "result.json.gz", "wt") as f:
+        f.write(text)
     compare(run_dir)
+
+
+def load_result(run_dir):
+    """result.json, or its compressed copy result.json.gz (what git holds)."""
+    run_dir = pathlib.Path(run_dir)
+    if (run_dir / "result.json").exists():
+        return json.loads((run_dir / "result.json").read_text())
+    with gzip.open(run_dir / "result.json.gz", "rt") as f:
+        return json.load(f)
 
 
 def compare(run_dir):
     run_dir = pathlib.Path(run_dir)
     ref = json.loads((run_dir / "reference.json").read_text())
-    res = json.loads((run_dir / "result.json").read_text())
+    res = load_result(run_dir)
     off, exact = ref["energy_offset"], ref["exact_energy"]
     history = res.get("cost_history") or []
     print(f"{run_dir.name}")
@@ -354,6 +391,37 @@ def compare(run_dir):
               f"at most {ref['aux_weight'] * len(ref['aux_terms']):.0e})")
     print(f"  Cebule TN-VQE:     {e:.10f}  error {e - exact:.2e}  "
           f"({res.get('function_calls', len(history))} evaluations)")
+
+
+def pending_runs(out_dir=OUT_DIR):
+    """Run folders that were submitted (task.json) but have neither result.json nor error.json."""
+    return sorted(d for d in pathlib.Path(out_dir).iterdir()
+                  if (d / "task.json").exists() and not (d / "result.json").exists()
+                  and not (d / "result.json.gz").exists()
+                  and not (d / "error.json").exists())
+
+
+def watch(run_dirs=None, every: float = 300):
+    """Poll Cebule every `every` seconds; fetch each run once done; return when none is left."""
+    pending = [pathlib.Path(d) for d in run_dirs] if run_dirs else pending_runs()
+    print(f"watching {len(pending)} runs", flush=True)
+    while pending:
+        try:
+            session = _session()
+            for d in list(pending):
+                task = session.cebule.task_status(json.loads((d / "task.json").read_text())["task_id"])
+                state = str(task.status)
+                if any(k in state for k in ("done", "error", "fail", "cancel")):
+                    print(time.strftime("%H:%M:%S"), d.name, state, task.error_message or "", flush=True)
+                    if "done" in state:
+                        fetch(d, session)
+                    pending.remove(d)
+            print(time.strftime("%H:%M:%S"), f"{len(pending)} still running", flush=True)
+        except Exception as e:                      # network hiccup: try again next round
+            print(time.strftime("%H:%M:%S"), "error:", repr(e), flush=True)
+        if pending:
+            time.sleep(every)
+    print("ALL DONE", flush=True)
 
 
 def status():
@@ -383,12 +451,19 @@ def main():
     b.add_argument("--n-shots", type=int, default=None)
     b.add_argument("--measurement-method", default="pauli", choices=["pauli", "grouped"])
     b.add_argument("--out-dir", default=str(OUT_DIR))
+    b.add_argument("--tag", default=None, help="extra suffix for the run folder name")
     for name in ("submit", "fetch", "compare"):
         p = sub.add_parser(name)
         p.add_argument("run_dir")
         if name == "submit":
             p.add_argument("--wait", action="store_true", help="wait and fetch the result")
+            p.add_argument("--notify-minutes", type=int, default=None,
+                           help="ask Cebule for a notification this many minutes before the "
+                                "expected completion")
     sub.add_parser("status", help="list your Cebule tasks")
+    w = sub.add_parser("watch", help="wait for submitted runs and fetch them (default: all without a result)")
+    w.add_argument("run_dirs", nargs="*")
+    w.add_argument("--every", type=float, default=300, help="seconds between checks")
     a = ap.parse_args()
 
     if a.cmd == "build":
@@ -396,7 +471,7 @@ def main():
             a.hamiltonian, a.n_orb, a.n_aux, a.n_layers, a.n_layers_tn, a.entangler,
             a.tn_ansatz, a.mode, a.init, a.seed, a.n_iterations, a.opt_method,
             opt_options=a.opt_options, backend=a.backend, n_shots=a.n_shots, measurement_method=a.measurement_method,
-            n_seeds=a.n_seeds)
+            n_seeds=a.n_seeds, tag=a.tag)
         d = write_run(payload, ref, qasm, a.out_dir)
         print(f"wrote {d}")
         print(f"  {ref['n_qubits']} qubits, {ref['n_phi']} circuit + {ref['n_theta']} network "
@@ -405,11 +480,16 @@ def main():
         print(f"  exact {ref['exact_energy']:.10f}   at phi_init {ref['energy_at_phi_init']:.10f}"
               f"   expected cost_history[0] {ref['expected_first_cost']:.10f}")
     elif a.cmd == "submit":
-        submit(a.run_dir, a.wait)
+        if (pathlib.Path(a.run_dir) / "task.json").exists():
+            raise SystemExit(f"{a.run_dir} already has task.json (submitted before); "
+                             "use a new folder to run it again")
+        submit(a.run_dir, a.wait, a.notify_minutes)
     elif a.cmd == "fetch":
         fetch(a.run_dir)
     elif a.cmd == "compare":
         compare(a.run_dir)
+    elif a.cmd == "watch":
+        watch(a.run_dirs, a.every)
     else:
         status()
 

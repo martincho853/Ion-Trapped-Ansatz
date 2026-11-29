@@ -1,0 +1,32 @@
+{
+ "hamiltonian": "heisenberg_xxz",
+ "model_params": {
+  "J": 1.0,
+  "delta": 1.0
+ },
+ "n_orb": 8,
+ "n_aux": 1,
+ "n_layers": 2,
+ "entangler": "LU",
+ "bond_dim": 2,
+ "n_qubits": 9,
+ "n_layers_tn": 1,
+ "tn_ansatz": "givens",
+ "optimization_mode": "both",
+ "init": "dmrg",
+ "seed": 0,
+ "n_phi": 192,
+ "n_theta": 12,
+ "energy_offset": 0.0,
+ "exact_energy": -13.499730394751566,
+ "qcmps_energy": null,
+ "energy_at_phi_init": -12.815013286123412,
+ "expected_first_cost": -12.815012286123412,
+ "aux_terms": [
+  "Z0"
+ ],
+ "aux_weight": 1e-06,
+ "opt_method": "COBYLA",
+ "opt_options": {},
+ "qasm_sha256": "e0b1d8e6471aa47fa428430b9754c9e16dc8d3f06cfc64bcc25c796932575d2e"
+}
