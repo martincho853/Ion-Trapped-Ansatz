@@ -207,6 +207,7 @@ def build_run(hamiltonian: str, n_orb: int, n_aux: int, n_layers: int, n_layers_
             [("Z", [q], AUX_WEIGHT) for q in padded], num_qubits=n_aux + n_orb)
         pad_energy = make_energy_and_grad_fn(qc, theta, H_pad).energy
     qcmps_energy = None
+    reference_state = None
     if init == "qcmps":
         r = run_experiment(n_orb, n_aux, n_layers, entangler, seed=seed, n_seeds=n_seeds,
                            hamiltonian=hamiltonian,
@@ -216,10 +217,27 @@ def build_run(hamiltonian: str, n_orb: int, n_aux: int, n_layers: int, n_layers_
     elif init == "dmrg":
         from qcmps_init import dmrg_initial_params
         phi, _ = dmrg_initial_params(model["H_small"], n_orb, n_aux, n_layers, entangler)
+    elif init == "reference":
+        # the lowest-energy computational basis state (with the right electron
+        # number for fermionic models; Hartree-Fock for the molecules), written
+        # into the QCMPS: the classical-only floor of TN-VQE in network mode
+        from qcmps_init import fit_circuit
+        diagonal = model["H_small"].to_matrix(sparse=True).diagonal().real
+        allowed = np.ones(2 ** n_orb, dtype=bool)
+        if model["n_electrons"] is not None:
+            ones = np.array([bin(i).count("1") for i in range(2 ** n_orb)])
+            allowed = ones == model["n_electrons"]
+        index = int(np.flatnonzero(allowed)[np.argmin(diagonal[allowed])])
+        psi_ref = np.zeros(2 ** n_orb)
+        psi_ref[index] = 1.0
+        phi, _, fit_fidelity = fit_circuit(psi_ref, n_orb, n_aux, n_layers, entangler)
+        reference_state = {"index": index, "bits_orbital_k": format(index, f"0{n_orb}b")[::-1],
+                           "diagonal_energy": float(diagonal[index]),
+                           "fit_fidelity": float(fit_fidelity)}
     elif init == "random":
         phi = np.random.default_rng(seed).normal(scale=0.5, size=len(theta))
     else:
-        raise ValueError(f"init must be 'qcmps', 'dmrg' or 'random' (got {init!r})")
+        raise ValueError(f"init must be 'qcmps', 'dmrg', 'reference' or 'random' (got {init!r})")
 
     n_qubits = n_aux + n_orb
     n_theta = tn_theta_count(n_qubits, n_layers_tn, tn_ansatz)
@@ -258,6 +276,7 @@ def build_run(hamiltonian: str, n_orb: int, n_aux: int, n_layers: int, n_layers_
         "bond_dim": 2 ** n_aux, "n_qubits": n_qubits, "n_layers_tn": n_layers_tn,
         "tn_ansatz": tn_ansatz, "optimization_mode": optimization_mode, "init": init,
         "seed": seed, "n_phi": len(theta), "n_theta": n_theta,
+        "reference_state": reference_state,
         "energy_offset": offset,
         "exact_energy": exact,
         "qcmps_energy": qcmps_energy,
@@ -440,7 +459,7 @@ def main():
     b.add_argument("--n-layers-tn", type=int, default=1)
     b.add_argument("--tn-ansatz", default="givens", choices=list(TN_ANSATZE))
     b.add_argument("--mode", default="both", choices=["both", "circuit", "network"])
-    b.add_argument("--init", default="qcmps", choices=["qcmps", "dmrg", "random"])
+    b.add_argument("--init", default="qcmps", choices=["qcmps", "dmrg", "reference", "random"])
     b.add_argument("--seed", type=int, default=0)
     b.add_argument("--n-seeds", type=int, default=3, help="local QCMPS starts for --init qcmps")
     b.add_argument("--n-iterations", type=int, default=None)

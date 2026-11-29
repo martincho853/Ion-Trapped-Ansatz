@@ -35,6 +35,7 @@ NAMES = {"h2o_631g": "H2O / 6-31G CAS(4,4)", "h2_631g": "H2 / 6-31G", "h4": "H4 
 # fixed colours by role, the same in every figure
 C_START, C_NETWORK, C_BOTH, C_CIRCUIT = SERIES[0], SERIES[1], SERIES[2], SERIES[6]
 C_NOISY, C_PAULI, C_GROUPED = SERIES[3], SERIES[0], SERIES[3]
+C_FLOOR = SERIES[4]                 # TN-VQE with no quantum circuit (reference state + network)
 LS_LU, LS_AU = "-", "--"            # entangler = line style; the colour stays the method's
 
 
@@ -292,6 +293,50 @@ LABEL_OFFSETS = {("h2_631g", 2): (-10, -3, "right"), ("h2", 2): (8, -11, "left")
                  ("fermi_hubbard", 2): (0, 10, "center"), ("fermi_hubbard", 4): (-10, -10, "right")}
 
 
+def plot_qcmps_vs_floor(runs):
+    """Does the QCMPS improve TN-VQE? Network only from the reference state (no circuit)
+    vs QCMPS alone vs TN-VQE with the QCMPS (best noiseless run, DMRG start, LU, D = 2)."""
+    systems = [("h2o_631g", 2), ("h2_631g", 2), ("h2", 1), ("h4", 2), ("tfim", 2),
+               ("heisenberg_xxz", 2), ("fermi_hubbard", 2)]
+    clean = _noiseless(runs)
+    fig, ax = plt.subplots(figsize=(10, 4.6), facecolor=SURFACE)
+    ax.set_facecolor(SURFACE)
+    labels = []
+    for i, (h, L) in enumerate(systems):
+        base = dict(hamiltonian=h, bond_dim=2, n_layers=L, measurement_method="pauli")
+        floor = [r for r in _find(clean, init="reference", mode="network", entangler="LU", **base)
+                 if h != "tfim" or r["n_orb"] == 8]
+        tn = [r for r in _find(clean, init="dmrg", entangler="LU", **base) if r["mode"] in ("network", "both")
+              and (h != "tfim" or r["n_orb"] == 8)]
+        if not floor or not tn:
+            continue
+        ref0, ref1 = floor[0]["start_error"], min(r["min_error"] for r in floor)
+        q0, q1 = tn[0]["start_error"], min(r["min_error"] for r in tn)
+        ax.plot(i - 0.32, ref0, "o", ms=8, mfc=SURFACE, mec=C_FLOOR, mew=2, zorder=3)
+        ax.plot(i - 0.12, ref1, "o", ms=9, color=C_FLOOR, mec=SURFACE, mew=1.5, zorder=4)
+        ax.plot(i + 0.12, q0, "s", ms=9, color=C_START, mec=SURFACE, mew=1.5, zorder=3)
+        ax.plot(i + 0.32, q1, "D", ms=9, color=C_BOTH, mec=SURFACE, mew=1.5, zorder=4)
+        for x0, y0, x1, y1, c in ((i - 0.32, ref0, i - 0.12, ref1, C_FLOOR),
+                                  (i + 0.12, q0, i + 0.32, q1, C_BOTH)):
+            ax.plot([x0, x1], [y0, y1], color=c, lw=1, alpha=0.6, zorder=2)
+        labels.append(NAMES[h] + ("\n(1 layer)" if L == 1 else "") + ("\n(8 sites)" if h == "tfim" else ""))
+    _style(ax, "", "energy error (Ha)",
+           "Does the QCMPS improve TN-VQE? (noiseless, LU, D = 2)")
+    ax.set_xticks(range(len(labels)))
+    ax.set_xticklabels(labels, fontsize=8, color=INK_MUTED)
+    ax.legend(handles=[
+        Line2D([], [], marker="o", ls="", ms=8, mfc=SURFACE, mec=C_FLOOR, mew=2,
+               label="reference state (Hartree-Fock / best basis state)"),
+        Line2D([], [], marker="o", ls="", ms=8, color=C_FLOOR,
+               label="no circuit: reference + network (classical only)"),
+        Line2D([], [], marker="s", ls="", ms=8, color=C_START, label="QCMPS alone (DMRG start)"),
+        Line2D([], [], marker="D", ls="", ms=8, color=C_BOTH,
+               label="TN-VQE with the QCMPS (best run)")],
+        frameon=False, fontsize=8, loc="upper left", labelcolor=INK, ncol=2)
+    ax.set_ylim(top=40)
+    _save(fig, "tnvqe_qcmps_vs_floor.png")
+
+
 def plot_where_it_helps(runs):
     """Error before (QCMPS alone, DMRG start) vs after the TN-VQE (best noiseless run), per system."""
     systems = [("h2o_631g", 2), ("h2_631g", 2), ("h2", 1), ("h4", 2), ("tfim", 2),
@@ -348,7 +393,11 @@ def plot_vs_bond_dimension(runs):
             return min(r["min_error"] for r in rs) if rs else None
         net2 = _find(clean, bond_dim=2, mode="network", **base)
         net4 = _find(clean, bond_dim=4, mode="network", **base)
-        rows = [("D = 2, QCMPS alone (DMRG start)", net2[0]["start_error"] if net2 else None, C_START),
+        floor = [r for r in _find(clean, hamiltonian=h, init="reference", mode="network", entangler="LU",
+                                  bond_dim=2)]
+        rows = [("No circuit: network only, from the reference state",
+                 min(r["min_error"] for r in floor) if floor else None, C_FLOOR),
+                ("D = 2, QCMPS alone (DMRG start)", net2[0]["start_error"] if net2 else None, C_START),
                 ("D = 2 + network only", best(2, "network"), C_NETWORK),
                 ("D = 2 + network and circuit (both)", best(2, "both"), C_BOTH),
                 ("D = 4, QCMPS alone (DMRG start)", net4[0]["start_error"] if net4 else None, C_START),
@@ -364,6 +413,7 @@ def plot_vs_bond_dimension(runs):
         ax.set_yticklabels([r[0] for r in rows], fontsize=8, color=INK_MUTED)
         _style(ax, "energy error (Ha)", "", NAMES[h], logy=False)
         ax.set_xlim(0, max(r[1] for r in rows) * 1.12)
+        ax.set_ylim(-0.6, len(rows) - 0.25)
         ax.grid(False, axis="y")
     fig.text(0.01, -0.04, "* our local noiseless VQE (L-BFGS-B, exact gradient), not a Cebule run. "
              "Cebule runs: 2040 evaluations (both), ExcitationSolve or COBYLA (network only).",
@@ -427,6 +477,7 @@ if __name__ == "__main__":
     plot_noise(runs)
     plot_circuits(runs)
     plot_where_it_helps(runs)
+    plot_qcmps_vs_floor(runs)
     plot_vs_bond_dimension(runs)
     plot_error_vs_circuits(runs)
     plot_measurement_growth(runs)

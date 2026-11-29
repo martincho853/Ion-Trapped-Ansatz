@@ -1,0 +1,41 @@
+{
+ "hamiltonian": "h2_631g",
+ "model_params": {},
+ "n_orb": 8,
+ "n_aux": 1,
+ "n_layers": 2,
+ "entangler": "LU",
+ "bond_dim": 2,
+ "n_qubits": 9,
+ "n_layers_tn": 1,
+ "tn_ansatz": "givens",
+ "optimization_mode": "network",
+ "init": "reference",
+ "seed": 0,
+ "n_phi": 192,
+ "n_theta": 12,
+ "reference_state": {
+  "index": 3,
+  "bits_orbital_k": "11000000",
+  "diagonal_energy": -1.1267333176928123,
+  "fit_fidelity": 0.9999999979594457
+ },
+ "energy_offset": 14.240145039544707,
+ "exact_energy": -1.1516829844199206,
+ "qcmps_energy": null,
+ "energy_at_phi_init": -1.1267333119747966,
+ "expected_first_cost": -15.366877351519504,
+ "aux_terms": [
+  "Z0"
+ ],
+ "aux_weight": 1e-06,
+ "opt_method": "ExcitationSolve",
+ "opt_options": {},
+ "backend": "default.qubit",
+ "n_shots": null,
+ "measurement_method": "pauli",
+ "n_iterations": 10,
+ "n_iterations_default": 120,
+ "tag": null,
+ "qasm_sha256": "e0b1d8e6471aa47fa428430b9754c9e16dc8d3f06cfc64bcc25c796932575d2e"
+}
