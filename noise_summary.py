@@ -12,6 +12,7 @@ results only (no computation):
   summary_devices.png      trapped ions vs superconducting (qcmps_noise_vlq.py results)
   summary_vqe_history_devices.png  the VQE-under-noise history on both devices
   summary_gates_ratio_sc.png  the gates-ratio figure for the superconducting runs
+  summary_gates_sc.png     the summary_gates figure for the superconducting runs
 
 Every figure except the two VQE ones uses the fixed-angle runs with 1 rzz per
 controlled-U (noise_<system>_layers<L>.json).
@@ -35,6 +36,7 @@ from qcmps_sweeps import GRID, INK, INK_MUTED, SERIES, _style
 RESULTS_DIR = "simulation_results/4_noise_ion_trap"
 SC_DIR = "simulation_results/4_noise_superconducting"
 DEVICE_SYSTEMS = ("h2o_631g", "h2_631g", "h4")
+SC_GATE_PANELS = ("h2o_631g", "h2_631g", "h4", "fermi_hubbard", "heisenberg_xxz")
 NAMES = {"h2o_631g": "H2O / 6-31G CAS(4,4)", "h2_631g": "H2 / 6-31G", "h4": "H4 chain",
          "h2": "H2 / STO-3G", "tfim": "TFIM", "fermi_hubbard": "Fermi-Hubbard",
          "heisenberg_xxz": "Heisenberg"}
@@ -123,20 +125,26 @@ def plot_threshold(folder):
     _save(fig, os.path.join(folder, "summary_threshold.png"))
 
 
-def plot_gates(folder):
-    """Error vs rzz count: hollow without noise, filled at p2 = 1e-3; one panel per system."""
+def plot_gates(folder, prefix="noise_", panels=GATE_PANELS, gate="rzz", out_dir=None,
+               name_out="summary_gates.png", noisy_label="p2 = 1e-3, 8192 shots",
+               device="Trapped ions. ",
+               ref_label="classical reference (Hartree-Fock; product state for TFIM)"):
+    """
+    Error vs two-qubit gate count: hollow without noise, filled at scale 1; one panel per
+    system. gate: "rzz" for the ions, "cz" for superconducting.
+    """
     cols = 3
-    rows = -(-len(GATE_PANELS) // cols)
+    rows = -(-len(panels) // cols)
     fig, axes = _figure(rows, cols, width=4.4 * cols, height=4.2 * rows)
-    for ax, name in zip(axes.flat, GATE_PANELS):
-        runs = _runs(folder, name)
+    for ax, name in zip(axes.flat, panels):
+        runs = _runs(folder, name, prefix)
         gates = set()
         for d in runs:
             for c in d["curves"]:
                 p = next(p for p in c["points"] if p["scale"] == 1)
                 color = SERIES[0] if c["entangler"] == "LU" else SERIES[1]
                 marker = "o" if c["entangler"] == "LU" else "s"
-                g = p["gates"]["rzz"]
+                g = p["gates"][gate]
                 gates.add(g)
                 exact = max(c["noiseless_error"], 1e-9)
                 ax.plot([g, g], [exact, abs(p["error"])], color=GRID, linewidth=1.5, zorder=1)
@@ -147,11 +155,11 @@ def plot_gates(folder):
         if ref is not None:
             ax.axhline(ref, color=INK, linewidth=1, linestyle=":")
         ax.set_xscale("log")
-        _style(ax, "rzz gates in the circuit", f"|energy error| ({_unit(name)})", NAMES[name])
+        _style(ax, f"{gate} gates in the circuit", f"|energy error| ({_unit(name)})", NAMES[name])
         ticks = sorted(gates)
         ax.set_xticks(ticks, [str(t) for t in ticks], fontsize=8)
         ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-    for ax in list(axes.flat)[len(GATE_PANELS):]:
+    for ax in list(axes.flat)[len(panels):]:
         ax.set_visible(False)
     handles = [
         Line2D([], [], color=SERIES[0], marker="o", linestyle="none", markersize=8, label="LU"),
@@ -160,16 +168,15 @@ def plot_gates(folder):
                markerfacecolor=SURFACE, markeredgewidth=1.5,
                label="no noise (exact; below 1e-9 drawn at 1e-9)"),
         Line2D([], [], color=INK_MUTED, marker="o", linestyle="none", markersize=8,
-               label="p2 = 1e-3, 8192 shots"),
-        Line2D([], [], color=INK, linewidth=1, linestyle=":",
-               label="classical reference (Hartree-Fock; product state for TFIM)"),
+               label=noisy_label),
+        Line2D([], [], color=INK, linewidth=1, linestyle=":", label=ref_label),
     ]
-    fig.suptitle("Every circuit (D = 2-16, 1-3 layers): error vs number of two-qubit gates",
-                 fontsize=13, fontweight="bold", color=INK)
+    fig.suptitle(f"{device}Every circuit (D = 2-16, 1-3 layers): error vs number of two-qubit "
+                 "gates", fontsize=13, fontweight="bold", color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False,
+    fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False,
                labelcolor=INK, fontsize=10, bbox_to_anchor=(0.5, 0.0))
-    _save(fig, os.path.join(folder, "summary_gates.png"))
+    _save(fig, os.path.join(out_dir or folder, name_out))
 
 
 def plot_gates_ratio(folder, prefix="noise_", systems=THRESHOLD_SYSTEMS, gate="rzz",
@@ -468,6 +475,10 @@ def main():
     if os.path.isdir(args.sc_dir):
         plot_devices(args.results_dir, args.sc_dir)
         plot_vqe_history_devices(args.results_dir, args.sc_dir)
+        plot_gates(args.sc_dir, prefix="noise_sc_", panels=SC_GATE_PANELS, gate="cz",
+                   out_dir=args.results_dir, name_out="summary_gates_sc.png",
+                   noisy_label="typical device (p2 = 1.5e-2), 8192 shots",
+                   device="Superconducting. ", ref_label="Hartree-Fock (molecules)")
         plot_gates_ratio(args.sc_dir, prefix="noise_sc_", systems=DEVICE_SYSTEMS, gate="cz",
                          out_dir=args.results_dir, name_out="summary_gates_ratio_sc.png",
                          device="Superconducting. ", ticks=(32, 64, 96, 128, 192, 384),
