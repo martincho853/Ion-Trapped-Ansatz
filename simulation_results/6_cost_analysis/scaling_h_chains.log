@@ -1,0 +1,7 @@
+H4: 8 qubits, 185 terms, 41 groups, FCI 0.563 s, CCSD(T) 4.25 s (error -2.01e-02), VQE on IBM ~$1.75e+05  [11 s]
+H6: 12 qubits, 919 terms, 183 groups, FCI 1.01 s, CCSD(T) 4.66 s (error -1.30e-01), VQE on IBM ~$9.99e+05  [11 s]
+H8: 16 qubits, 2913 terms, 599 groups, FCI 1.86 s, CCSD(T) 11.4 s (error -1.14e-01), VQE on IBM ~$4.21e+06  [21 s]
+H10: 20 qubits, 7151 terms, 1465 groups, FCI 15.7 s, CCSD(T) 12.8 s (error -1.41e-01), VQE on IBM ~$1.27e+07  [56 s]
+H12: 24 qubits, 14905 terms, 3011 groups, FCI 53.1 s, CCSD(T) 9.8 s (error -2.77e-01), VQE on IBM ~$3.13e+07  [87 s]
+table saved to /home/andre/projetos_mqs/Ion-Trapped-Ansatz/simulation_results/6_cost_analysis/scaling_h_chains.csv
+plot saved to /home/andre/projetos_mqs/Ion-Trapped-Ansatz/simulation_results/6_cost_analysis/scaling_h_chains.png
