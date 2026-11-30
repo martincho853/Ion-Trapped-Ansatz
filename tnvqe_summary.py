@@ -294,7 +294,7 @@ LABEL_OFFSETS = {("h2_631g", 2): (-10, -3, "right"), ("h2", 2): (8, -11, "left")
 
 
 def plot_qcmps_vs_floor(runs):
-    """Does the QCMPS improve TN-VQE? Network only from the reference state (no circuit)
+    """Does the QCMPS improve TN-VQE? Network only from the reference state (no variational circuit)
     vs QCMPS alone vs TN-VQE with the QCMPS (best noiseless run, DMRG start, LU, D = 2)."""
     systems = [("h2o_631g", 2), ("h2_631g", 2), ("h2", 1), ("h4", 2), ("tfim", 2),
                ("heisenberg_xxz", 2), ("fermi_hubbard", 2)]
@@ -328,7 +328,7 @@ def plot_qcmps_vs_floor(runs):
         Line2D([], [], marker="o", ls="", ms=8, mfc=SURFACE, mec=C_FLOOR, mew=2,
                label="reference state (Hartree-Fock / best basis state)"),
         Line2D([], [], marker="o", ls="", ms=8, color=C_FLOOR,
-               label="no circuit: reference + network (classical only)"),
+               label="reference state only + network (no variational circuit)"),
         Line2D([], [], marker="s", ls="", ms=8, color=C_START, label="QCMPS alone (DMRG start)"),
         Line2D([], [], marker="D", ls="", ms=8, color=C_BOTH,
                label="TN-VQE with the QCMPS (best run)")],
@@ -395,7 +395,7 @@ def plot_vs_bond_dimension(runs):
         net4 = _find(clean, bond_dim=4, mode="network", **base)
         floor = [r for r in _find(clean, hamiltonian=h, init="reference", mode="network", entangler="LU",
                                   bond_dim=2)]
-        rows = [("No circuit: network only, from the reference state",
+        rows = [("Reference state only + network (no variational circuit)",
                  min(r["min_error"] for r in floor) if floor else None, C_FLOOR),
                 ("D = 2, QCMPS alone (DMRG start)", net2[0]["start_error"] if net2 else None, C_START),
                 ("D = 2 + network only", best(2, "network"), C_NETWORK),

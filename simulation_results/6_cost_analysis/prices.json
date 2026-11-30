@@ -1,0 +1,9 @@
+{
+ "ibm_per_second": 1.6,
+ "braket_task": 0.3,
+ "braket_shot_iqm_garnet": 0.00145,
+ "braket_shot_ionq_forte": 0.08,
+ "quantinuum_per_hqc": 10.294117647058824,
+ "cpu_core_hour": 0.044625,
+ "shots": 4096
+}
