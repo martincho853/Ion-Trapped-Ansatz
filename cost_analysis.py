@@ -227,7 +227,9 @@ def plot(out=OUT):
               ("TN-VQE, Braket IQM Garnet", SERIES[3], "D")]
     fig, ax = plt.subplots(figsize=(10, 4.8), facecolor=surface)
     ax.set_facecolor(surface)
-    offsets = np.linspace(-0.3, 0.3, len(series))
+    width = 0.16
+    offsets = (np.arange(len(series)) - (len(series) - 1) / 2) * width
+    floor = 1e-9                       # bars on a log axis start here
     for i, h in enumerate(names):
         vals = [
             next(float(r["usd"]) for r in classical if r["hamiltonian"] == h
@@ -240,13 +242,17 @@ def plot(out=OUT):
             next(float(r["usd_braket_iqm"]) for r in quantum if r["hamiltonian"] == h
                  and r["method"] == "TN-VQE" and r["init"] == "dmrg")]
         for (label, color, marker), x, v in zip(series, offsets, vals):
-            ax.plot(i + x, v, marker, ms=9, color=color, mec=surface, mew=1.5, zorder=3)
+            ax.bar(i + x, v - floor, bottom=floor, width=width * 0.88, color=color,
+                   edgecolor=surface, linewidth=1, zorder=3)
     ax.set_yscale("log")
-    _style(ax, "", "cost (USD)", "Cost of one run: quantum hardware (estimate) vs classical (measured)")
+    ax.set_ylim(bottom=floor)
+    _style(ax, "system", "cost (USD)", "Cost of one run: quantum hardware (estimate) vs classical (measured)")
+    ax.grid(False, axis="x")
     ax.set_xticks(range(len(names)))
     ax.set_xticklabels(list(names.values()), fontsize=8, color=INK_MUTED)
-    ax.legend(handles=[Line2D([], [], marker=m, ls="", ms=8, color=c, label=l) for l, c, m in series],
-              frameon=False, fontsize=8, loc="center right", labelcolor=INK)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=c, label=l) for l, c, m in series],
+              frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1), labelcolor=INK)
     fig.text(0.01, -0.07, "Quantum: estimate from the Cebule runs (groups of H or H' per evaluation, "
              "4096 shots) and list prices; an upper bound (Cebule groups the terms ~1.4x better than "
              "this estimate). Classical: wall time on a laptop, priced at one AWS c7i core.",
