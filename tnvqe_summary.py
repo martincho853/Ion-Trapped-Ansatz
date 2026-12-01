@@ -21,6 +21,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 from qiskit import qasm3
 from qiskit.quantum_info import SparsePauliOp, Statevector
 
@@ -48,12 +50,42 @@ def _pauli_op(ops, coeffs, n):
          for o, c in zip(ops, coeffs)], num_qubits=n)
 
 
-def _exact_energy_of_result(run_dir, res):
+def _energy(run_dir, phi, ops, coeffs):
+    """Noiseless <psi(phi)| H |psi(phi)> for the run's ansatz, H given as Pauli terms."""
     qc = qasm3.loads((run_dir / "ansatz.qasm").read_text())
     params = sorted(qc.parameters, key=lambda p: p.name)
-    psi = Statevector(qc.assign_parameters(dict(zip(params, res["phi"]))))
-    ops, coeffs = res["H_TN_opt_qubit"]
+    psi = Statevector(qc.assign_parameters(dict(zip(params, phi))))
     return float(np.real(psi.expectation_value(_pauli_op(ops, coeffs, qc.num_qubits))))
+
+
+def _exact_energy_of_result(run_dir, res):
+    return _energy(run_dir, res["phi"], *res["H_TN_opt_qubit"])
+
+
+def _pauli_weight(op):
+    return sum(1 for t in op.split() if t[0] != "I")
+
+
+def _hamiltonian_stats(h_ops, h_coeffs, hp_ops, hp_coeffs):
+    """1-norms of H and H' (identity left out) and the share of the 1-norm of H' on Pauli
+    strings longer than any term of H."""
+    hw = np.array([_pauli_weight(o) for o in h_ops])
+    hc = np.abs(np.asarray(h_coeffs, dtype=float))
+    pw = np.array([_pauli_weight(o) for o in hp_ops])
+    pc = np.abs(np.asarray(hp_coeffs, dtype=float))
+    hp_norm = pc[pw > 0].sum()
+    return dict(h_norm=hc[hw > 0].sum(), hprime_norm=hp_norm,
+                heavy_share=pc[pw > hw.max()].sum() / hp_norm)
+
+
+def _best_path(cost):
+    """Index of the best evaluation so far, at every evaluation."""
+    idx, best = np.zeros(len(cost), dtype=int), 0
+    for i, c in enumerate(cost):
+        if c < cost[best]:
+            best = i
+        idx[i] = best
+    return idx
 
 
 def _circuits(res):
@@ -98,7 +130,15 @@ def collect():
                      circuits_first=nc[0] if nc is not None else "",
                      circuits_last=nc[-1] if nc is not None else "",
                      circuits_total=int(nc.sum()) if nc is not None else "",
-                     _cost=cost, _circuits=nc)
+                     _cost=cost, _circuits=nc, _dir=d, _offset=off, _exact=ex,
+                     _phi=res["phi"], _phi_init=inp["phi_init"], _theta=np.array(res["theta"]),
+                     _h=(inp["H_operators"], inp["H_coeff_values"]), _hprime=res["H_TN_opt_qubit"],
+                     **_hamiltonian_stats(inp["H_operators"], inp["H_coeff_values"],
+                                          *res["H_TN_opt_qubit"]))
+            # network angles at the best point so far (the network's are the last parameters)
+            hist, n_theta = res.get("param_history"), len(res["theta"])
+            if r["mode"] != "circuit" and hist and len(hist) == len(cost) and n_theta:
+                r["_theta_path"] = np.array([hist[i][-n_theta:] for i in _best_path(cost)])
         runs.append(r)
     return runs
 
@@ -469,6 +509,231 @@ def plot_measurement_growth(runs):
     _save(fig, "tnvqe_measurement_growth.png")
 
 
+# ----------------------------------------------------------------------------
+# What the network costs, where the gain comes from, how far the angles move
+# ----------------------------------------------------------------------------
+# marker = what was optimised; colour = system; hollow = D = 4
+MODE_MARKERS = [("o", "network only (Givens, 1 layer)"), ("s", "network only (Givens, 2 layers)"),
+                ("^", "network only (number-preserving)"), ("D", "circuit + network (both)")]
+
+
+def _run_marker(r):
+    if r["mode"] == "both":
+        return "D"
+    if r["tn_ansatz"] == "number_preserving":
+        return "^"
+    return "s" if r["n_layers_tn"] == 2 else "o"
+
+
+def _network_runs(runs):
+    """Noiseless LU runs that optimise the network from a QCMPS start (DMRG; for the 3- and
+    6-site TFIM, our local QCMPS VQE), measuring one circuit per term of H'."""
+    return [r for r in _find(_noiseless(runs), entangler="LU", measurement_method="pauli")
+            if r["mode"] in ("network", "both") and r["init"] in ("dmrg", "qcmps")]
+
+
+def _gain(r):
+    """Error of the returned parameters over the error at the start (1 = no gain)."""
+    return r["returned_error_exact"] / r["start_error"]
+
+
+def _mark(ax, x, y, r, ms=8):
+    color = SYSTEM_COLORS[r["hamiltonian"]]
+    if r["bond_dim"] == 2:
+        ax.plot(x, y, _run_marker(r), ms=ms, color=color, mec=SURFACE, mew=1.5, zorder=3)
+    else:
+        ax.plot(x, y, _run_marker(r), ms=ms, mfc=SURFACE, mec=color, mew=2, zorder=3)
+
+
+def _system_label(h, rs):
+    if h == "tfim":
+        sites = sorted({r["n_orb"] for r in rs if r["hamiltonian"] == "tfim"})
+        return f"TFIM ({', '.join(map(str, sites))} sites)"
+    return NAMES[h] + (" (1 layer)" if h == "h2" else "")
+
+
+def _legend_handles(rs):
+    systems = [Line2D([], [], marker="o", ls="", ms=8, color=SYSTEM_COLORS[h], mec=SURFACE,
+                      label=_system_label(h, rs))
+               for h in NAMES if any(r["hamiltonian"] == h for r in rs)]
+    shapes = [Line2D([], [], marker=m, ls="", ms=8, color=INK_MUTED, mec=SURFACE, label=label)
+              for m, label in MODE_MARKERS]
+    shapes.append(Line2D([], [], marker="o", ls="", ms=8, mfc=SURFACE, mec=INK_MUTED, mew=2,
+                         label="hollow: D = 4"))
+    return systems, shapes
+
+
+def _fig_legends(fig, rs, y):
+    """Two legends under the panels: colour = system, marker = what was optimised."""
+    systems, shapes = _legend_handles(rs)
+    for handles, title, loc, x, ncol in ((systems, "system (colour)", "upper left", 0.04, 4),
+                                         (shapes, "what was optimised (marker)", "upper right", 0.99, 2)):
+        leg = fig.legend(handles=handles, title=title, loc=loc, bbox_to_anchor=(x, y), ncol=ncol,
+                         frameon=False, fontsize=8, labelcolor=INK, alignment="left",
+                         title_fontsize=8)
+        leg.get_title().set_color(INK_MUTED)
+
+
+def _gain_ylim(ax, rs):
+    ax.set_ylim(min(0.4, min(_gain(r) for r in rs) - 0.05), 1.05)
+
+
+def _no_gain_line(ax):
+    ax.axhline(1, color=INK_MUTED, lw=1, ls="--", zorder=1)
+
+
+def plot_network_cost_vs_gain(runs):
+    """Per run: growth of H' over H (terms, 1-norm, longer Pauli strings) vs the error ratio."""
+    rs = _network_runs(runs)
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4.4), sharey=True, facecolor=SURFACE)
+    panels = [(lambda r: r["hprime_terms"] / r["h_terms"], "terms of H' / terms of H",
+               "Circuits to measure", True),
+              (lambda r: r["hprime_norm"] / r["h_norm"], "1-norm of H' / 1-norm of H",
+               "Shots for a given precision", False),
+              (lambda r: 100 * r["heavy_share"],
+               "share of H' (by |coefficient|) on Pauli strings\nlonger than any term of H (%)",
+               "Longer Pauli strings", False)]
+    for ax, (fx, xlabel, title, logx) in zip(axes, panels):
+        ax.set_facecolor(SURFACE)
+        _no_gain_line(ax)
+        for r in rs:
+            _mark(ax, fx(r), _gain(r), r)
+        _style(ax, xlabel, "", title, logy=False)
+        if logx:
+            ax.set_xscale("log")
+            ax.xaxis.set_major_locator(FixedLocator([1, 2, 5, 10, 20, 50, 100]))
+            ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+            ax.xaxis.set_minor_formatter(NullFormatter())
+    axes[0].set_ylabel("error after / error before\n(1 = no gain)", color=INK_MUTED)
+    _gain_ylim(axes[0], rs)
+    fig.suptitle("What the network costs vs what it gains (noiseless, LU, QCMPS start)",
+                 x=0.01, ha="left", color=INK, fontsize=12)
+    fig.tight_layout()
+    _fig_legends(fig, rs, 0.0)
+    fig.text(0.01, -0.2, "Each point is one Cebule run; the cost is that of the returned network. "
+             "Shots for precision ε grow at most as (1-norm / ε)². Identity term left out of the "
+             "1-norm.", fontsize=7.5, color=INK_MUTED)
+    _save(fig, "tnvqe_network_cost_vs_gain.png")
+
+
+def plot_gain_split(runs):
+    """Both-mode runs, recomputed noiselessly: the final circuit with the network removed, the
+    final network on the starting circuit, and both together, each relative to the start."""
+    order = list(NAMES)
+    rs = sorted(_find(_noiseless(runs), mode="both", entangler="LU", measurement_method="pauli"),
+                key=lambda r: (r["init"] == "random", order.index(r["hamiltonian"]), r["n_orb"],
+                               str(r["seed"])))
+    # one bar per (label, colour, hatched); the hatched one is a separate network-only run
+    bars = [("final circuit, network removed (H)", C_CIRCUIT, False),
+            ("starting circuit, final network (H')", C_NETWORK, False),
+            ("network optimised alone (separate run, same start; where run)", C_NETWORK, True),
+            ("final circuit + final network (the run)", C_BOTH, False)]
+    width = 0.2
+    offsets = (np.arange(len(bars)) - (len(bars) - 1) / 2) * width
+    fig, ax = plt.subplots(figsize=(12, 4.6), facecolor=SURFACE)
+    ax.set_facecolor(SURFACE)
+    labels, top = [], 1.0
+    for i, r in enumerate(rs):
+        d = r["_dir"]
+        def err(phi, H):
+            return _energy(d, phi, *H) + r["_offset"] - r["_exact"]
+        start = err(r["_phi_init"], r["_h"])
+        alone = [a for a in _find(_noiseless(runs), hamiltonian=r["hamiltonian"], init=r["init"],
+                                  mode="network", entangler="LU", bond_dim=r["bond_dim"],
+                                  n_orb=r["n_orb"], n_layers=r["n_layers"],
+                                  measurement_method="pauli")]
+        vals = [err(r["_phi"], r["_h"]), err(r["_phi_init"], r["_hprime"]),
+                min(a["min_error"] for a in alone) if alone else None, r["returned_error_exact"]]
+        for k, (dx, val, (_, color, hatched)) in enumerate(zip(offsets, vals, bars)):
+            if val is None:
+                continue
+            y = val / start
+            top = max(top, y)
+            if hatched:
+                ax.bar(i + dx, y, width, facecolor=SURFACE, edgecolor=color, hatch="////",
+                       lw=1.2, zorder=2)
+            else:
+                ax.bar(i + dx, y, width, color=color, edgecolor=SURFACE, lw=1.5, zorder=2)
+            if k == len(bars) - 1:                       # the run's own result
+                ax.text(i + dx, y + 0.02, f"×{y:.2f}" if y >= 0.1 else f"×{y:.1g}",
+                        ha="center", va="bottom", fontsize=7, color=INK, zorder=4,
+                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.6))
+        name = NAMES[r["hamiltonian"]]
+        if r["hamiltonian"] == "tfim":
+            name += f", {r['n_orb']} sites"
+        if r["init"] == "random":
+            name += f"\nrandom, seed {r['seed']}"
+        labels.append(f"{name}\n{start:.2g} Ha at start")
+    n_qcmps = sum(r["init"] != "random" for r in rs)
+    if 0 < n_qcmps < len(rs):
+        ax.axvline(n_qcmps - 0.5, color=GRID, lw=1.5)
+    _style(ax, "", "error / error at the start (1 = no gain)",
+           "Where the gain of TN-VQE (both) comes from (noiseless, LU, D = 2)", logy=False)
+    ax.axhline(1, color=INK_MUTED, lw=1, ls="--", zorder=3)
+    ax.text(len(rs) - 0.5, 1.01, "start", ha="right", va="bottom", fontsize=7.5, color=INK_MUTED)
+    ax.set_xticks(range(len(labels)))
+    ax.set_xticklabels(labels, fontsize=7.5, color=INK_MUTED)
+    ax.set_xlim(-0.5, len(rs) - 0.5)
+    ax.set_ylim(0, top * 1.1)
+    ax.grid(False, axis="x")
+    fig.legend(handles=[Patch(facecolor=SURFACE, edgecolor=c, hatch="////", lw=1.2, label=lab)
+                        if h else Patch(color=c, label=lab) for lab, c, h in bars],
+               frameon=False, fontsize=8, loc="upper left", labelcolor=INK, ncol=4,
+               bbox_to_anchor=(0.01, -0.02))
+    fig.text(0.01, -0.1, "All four energies are noiseless statevector values of the returned "
+             "parameters. The TFIM runs start from our local QCMPS VQE; H2O, H2, Fermi-Hubbard and "
+             "Heisenberg from DMRG.", fontsize=7.5, color=INK_MUTED)
+    _save(fig, "tnvqe_gain_split.png")
+
+
+def _wrap(theta):
+    return (np.asarray(theta) + np.pi) % (2 * np.pi) - np.pi
+
+
+def plot_angles_vs_gain(runs):
+    """Largest network angle at the end vs the error ratio, and the angles during the
+    both-mode runs (at the best point so far)."""
+    rs = _network_runs(runs)
+    fig = plt.figure(figsize=(13, 5.4), facecolor=SURFACE)
+    gs = fig.add_gridspec(2, 3, width_ratios=[1.3, 1, 1], wspace=0.3, hspace=0.6)
+    ax = fig.add_subplot(gs[:, 0])
+    ax.set_facecolor(SURFACE)
+    _no_gain_line(ax)
+    for r in rs:
+        _mark(ax, np.abs(_wrap(r["_theta"])).max(), _gain(r), r)
+    _style(ax, "largest network angle |theta| at the end (rad)",
+           "error after / error before (1 = no gain)", "Network angles vs gain", logy=False)
+    ax.set_xticks(np.arange(5) * np.pi / 4)
+    ax.set_xticklabels(["0", "π/4", "π/2", "3π/4", "π"])
+    _gain_ylim(ax, rs)
+
+    traces = []
+    for h in ("fermi_hubbard", "heisenberg_xxz", "h2_631g", "h2o_631g"):
+        both = [r for r in rs if r["hamiltonian"] == h and r["mode"] == "both"
+                and r["init"] == "dmrg" and r.get("_theta_path") is not None]
+        if both:
+            traces.append(both[0])
+    for k, r in enumerate(traces):
+        a = fig.add_subplot(gs[k // 2, 1 + k % 2])
+        a.set_facecolor(SURFACE)
+        a.plot(r["_theta_path"], color=SYSTEM_COLORS[r["hamiltonian"]], lw=1.2, alpha=0.75)
+        _style(a, "cost evaluations" if k >= 2 else "", "angle (rad)" if k % 2 == 0 else "",
+               f"{NAMES[r['hamiltonian']]}: error ×{_gain(r):.2f}", logy=False)
+        a.title.set_fontsize(9.5)
+        lo, hi = a.get_ylim()
+        ticks = np.arange(np.floor(lo / (np.pi / 2)), np.ceil(hi / (np.pi / 2)) + 1) * np.pi / 2
+        a.set_yticks(ticks)
+        a.set_yticklabels([{-2: "-π", -1: "-π/2", 0: "0", 1: "π/2", 2: "π"}.get(int(round(t / (np.pi / 2))),
+                                                                              f"{t:.1f}") for t in ticks])
+    _fig_legends(fig, rs, 0.02)
+    fig.text(0.42, 0.97, "Right: the 12 network angles during TN-VQE (both), DMRG start, at the "
+             "best point so far", fontsize=9, color=INK_MUTED)
+    fig.text(0.01, -0.2, "Where the error does not change, the energy does not depend on those "
+             "angles and the optimiser can leave them anywhere (COBYLA's first step moves each "
+             "parameter by 1 rad).", fontsize=7.5, color=INK_MUTED)
+    _save(fig, "tnvqe_angles_vs_gain.png")
+
+
 if __name__ == "__main__":
     runs = collect()
     write_csv(runs, OUT_DIR / "summary_runs.csv")
@@ -481,3 +746,6 @@ if __name__ == "__main__":
     plot_vs_bond_dimension(runs)
     plot_error_vs_circuits(runs)
     plot_measurement_growth(runs)
+    plot_network_cost_vs_gain(runs)
+    plot_gain_split(runs)
+    plot_angles_vs_gain(runs)
