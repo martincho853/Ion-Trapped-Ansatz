@@ -22,6 +22,22 @@ Each run folder has:
 File names: `<type>_<model>_<LU|AU>_<optimizer>_exact[_init-dmrg]`.
 Without `_init-dmrg` = random start.
 
+## TN-VQE on Cebule: grouped measurement (`5_cebule_tnvqe/grouped_recount/`)
+
+`tnvqe_grouped.py` recounts, offline, the circuits of the H2/6-31G random-start runs
+(VQE vs TN-VQE, seeds 0 and 1) as if they had used `measurement_method="grouped"`
+(one circuit per X-mask of H', checked against Cebule's grouped Fermi-Hubbard run) and
+qubit-wise-commuting groups. Noiseless, grouping changes the circuits counted, not the
+optimization. Figure: `5_cebule_tnvqe/plots/tnvqe_error_vs_circuits_grouped.png`.
+
+| Circuits to 0.1 Ha, TN-VQE / VQE | pauli | grouped | QWC |
+|---|---|---|---|
+| seed 0 | 6.2× | 4.9× | 4.4× |
+| seed 1 | 6.8× | 5.5× | 5.0× |
+
+Grouping cuts the TN-VQE circuits ~8.5× (H' ~1370 terms, 163 X-masks), but VQE gains
+too (H: 185 terms, 27 X-masks), so VQE stays ~5× cheaper to reach 0.1 Ha.
+
 ## Notes
 
 - `1_random_start_8_models`: the "best possible MPS (DMRG)" reference lines
