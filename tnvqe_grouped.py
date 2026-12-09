@@ -32,6 +32,8 @@ The checks
    cos t on |00>, |11> unchanged, [[cos t, sin t], [-sin t, cos t]] on |01>, |10>
    (qiskit order), found by matching the returned H'.
 2. The "grouped" count = the circuits Cebule recorded in its grouped Fermi-Hubbard run.
+3. That grouped run and the pauli run from the same start give the same energy at every
+   evaluation: noiseless, the measurement method does not change the optimization.
 """
 import argparse
 import csv
@@ -65,6 +67,7 @@ H2_RUNS = {
 }
 CHECK_RUN = "h2_631g_n8_aux1_L2_LU_tn1-givens_both_init-random"
 GROUPED_RUN = "fermi_hubbard_n8_aux1_L2_LU_tn1-givens_both_init-dmrg_grouped_it206"
+PAULI_TWIN = "fermi_hubbard_n8_aux1_L2_LU_tn1-givens_both_init-dmrg"   # same start, pauli
 
 
 # ----------------------------------------------------------------------------
@@ -151,9 +154,16 @@ def check():
         same += cache[key] == nc
     print(f"check 2: grouped count = Cebule's recorded circuits ({GROUPED_RUN}): "
           f"{same} of {len(recorded)} evaluations")
-    # the last evaluation (COBYLA's final step, large angles) gives 55 vs 117: terms
-    # below CUT that Cebule's dense operator still counts
+    # the last evaluation gives 55 vs 117, unexplained (not a cut: no term of that H' is
+    # below 1e-6; not the returned parameters either); one evaluation in 206
     assert same >= len(recorded) - 1, "the X-mask count does not match Cebule's grouped mode"
+
+    grouped = np.array(load_result(OUT_DIR / GROUPED_RUN)["cost_history"])
+    pauli = np.array(load_result(OUT_DIR / PAULI_TWIN)["cost_history"])[:len(grouped)]
+    worst = float(np.max(np.abs(grouped - pauli)))
+    print(f"check 3: energies of the grouped run vs the pauli run from the same start, "
+          f"{len(grouped)} evaluations: max |diff| {worst:.1e}")
+    assert worst < 1e-6, "pauli and grouped runs from the same start differ"
 
 
 # ----------------------------------------------------------------------------
